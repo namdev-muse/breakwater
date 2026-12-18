@@ -1,5 +1,25 @@
 # The Breakwater — devlog
 
+## v0.2.0 — Six harbours (M2)
+
+The Old Quay deepens: harbours 4–6, all solver-certified, budgets
+par+2, every bot gate green on all six (random-action 0/500,
+no-input, all-straight-only, straight- and wedge-column spam).
+
+- **The Reef's Shoulder** (par 3): reefs as building partners — the
+  reef guarding lane 2 also catches waves thrown down its column
+  from lanes 1 and 4, so one reef answers three lanes.
+- **Chain of Wedges** (par 3): the yard lends no straight blocks at
+  all. Wedges stacked in one column with alternating throws catch
+  each other's waves — throw south, catch and shed west, throw
+  north back into the first wedge. Orientation is the puzzle.
+- **The Old Quay's Teeth** (par 4): five lanes, one straight; the
+  reef column and the wedge chain share the work.
+- Stone-yard tray glyphs redrawn as the stones themselves (granite
+  top face, barnacle speckle, foam collar; brass throw stripe on
+  the wedge) after the M1 live playtest found them small/abstract.
+- Visual baseline scorecard logged for the M5 PEAK pass.
+
 ## v0.1.0 — First Gale (M1 core)
 
 The fifty-second game of the rolling sprint, second 3D game of the
