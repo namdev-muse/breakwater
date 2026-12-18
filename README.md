@@ -34,7 +34,7 @@ sound the surge and keep every harbour house dry.
   on top of a marked column turns it east into the houses — top it
   with a north throw or a straight.
 
-## Harbours (v0.5.0)
+## Harbours (v1.0.0)
 
 1. **First Gale** — straight granite and a helpful reef (par 3).
 2. **The Deflector's Lesson** — one straight in the yard; wedges must

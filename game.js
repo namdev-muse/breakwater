@@ -1,11 +1,11 @@
-// The Breakwater v0.5.0 — 3D storm-harbour block-placement puzzle.
+// The Breakwater v1.0.0 — 3D storm-harbour block-placement puzzle.
 // Three.js 0.160.0 pinned CDN import map, no build step. Pure sim in
 // physics.js; this file is scene, UI, input, surge animation, audio.
 import * as THREE from 'three';
 import {
   VERSION, LEVELS, W, H, key, createState, applyAction, stonesUsed,
   stonesLeft, stockLeft,
-} from './physics.js?v=0.5.0'; // cache-bust: Pages/CDN must not serve a stale sim
+} from './physics.js?v=1.0.0'; // cache-bust: Pages/CDN must not serve a stale sim
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);

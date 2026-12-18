@@ -1,4 +1,4 @@
-// The Breakwater v0.5.0 — pure deterministic simulation.
+// The Breakwater v1.0.0 — pure deterministic simulation.
 // No DOM, no Three.js, no Math.random. Wave propagation, placement
 // rules, named free denials, win check, exact minimum-stone solver,
 // and the three depth systems bound since M4: tide height (high
@@ -15,7 +15,7 @@
 // A wave that enters a house cell floods that house. A wave that
 // leaves the grid, or loops back on itself, dissipates harmlessly.
 
-export const VERSION = '0.5.0';
+export const VERSION = '1.0.0';
 export const W = 9;
 export const H = 7;
 

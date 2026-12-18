@@ -1,6 +1,6 @@
 {
   "name": "breakwater",
-  "version": "0.5.0",
+  "version": "1.0.0",
   "description": "The Breakwater \u2014 a 3D storm-harbour block-placement puzzle. Lay granite straight blocks and deflector wedges on the quay, sound the surge, and keep every harbour house dry.",
   "type": "module",
   "private": true,
