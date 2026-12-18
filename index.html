@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>The Breakwater — a storm-harbour block puzzle</title>
+<meta name="description" content="The Breakwater: a 3D storm-harbour puzzle. Place granite blocks and deflector wedges on the quay, then sound the surge and keep every harbour house dry.">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="style.css?v=0.1.0">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="canvas-wrap"></div>
+<div id="vignette" aria-hidden="true"></div>
+
+<div id="hud" class="hidden">
+  <div class="hud-timber">
+    <span id="hud-level">Harbour 1</span>
+    <span id="hud-stones" title="Stones left in the yard"><span class="stone-glyph" aria-hidden="true"></span><span id="hud-left">5</span></span>
+    <span id="hud-detail">0 / 5 stones · par 3</span>
+    <span id="hud-houses">Houses untested</span>
+    <button id="btn-mute-hud" class="brass-btn" type="button" aria-label="Toggle sound">♪</button>
+    <button id="btn-pause" class="brass-btn" type="button" aria-label="Pause game">II</button>
+  </div>
+  <div class="hud-track" aria-hidden="true"><span id="hud-bar"></span><span id="hud-par-marker" title="Par"></span></div>
+</div>
+
+<div id="stagecard" class="hidden" aria-label="Harbour notice">
+  <span class="pin pin-l" aria-hidden="true"></span><span class="pin pin-r" aria-hidden="true"></span>
+  <p class="card-title">Harbour notice <span>keep every house dry</span></p>
+  <div id="card-rows"></div>
+  <div class="chip-row">
+    <button id="chip-tide" class="chip" type="button">? Tide</button>
+    <button id="chip-salvage" class="chip" type="button">? Salvage</button>
+    <button id="chip-storm" class="chip" type="button">? Storm</button>
+  </div>
+  <p id="hint" class="hint"></p>
+</div>
+
+<div id="yard" class="hidden" aria-label="Stone yard">
+  <button id="btn-straight" class="yard-btn" type="button" aria-label="Select straight block">
+    <span class="y-glyph glyph-straight" aria-hidden="true"></span>
+    <span class="y-label">Straight</span><span class="y-stock" id="stock-straight">×4</span><span class="y-key">Q / E</span>
+  </button>
+  <button id="btn-deflector" class="yard-btn" type="button" aria-label="Select deflector wedge">
+    <span class="y-glyph glyph-deflector" id="glyph-deflector" aria-hidden="true"></span>
+    <span class="y-label">Deflector <span id="defl-dir">↗ north</span></span><span class="y-stock" id="stock-deflector">×2</span><span class="y-key">R flips</span>
+  </button>
+  <button id="btn-place" class="yard-btn" type="button" aria-label="Place block at cursor">
+    <span class="y-glyph glyph-place" aria-hidden="true">⬇</span>
+    <span class="y-label">Place</span><span class="y-key">Space</span>
+  </button>
+  <button id="btn-lift" class="yard-btn" type="button" aria-label="Lift block at cursor">
+    <span class="y-glyph glyph-lift" aria-hidden="true">⬆</span>
+    <span class="y-label">Lift</span><span class="y-key">X</span>
+  </button>
+  <button id="btn-surge" class="surge-btn" type="button">Sound the surge <span>G</span></button>
+  <button id="btn-restage" class="yard-btn" type="button" aria-label="Clear all blocks">
+    <span class="y-glyph glyph-restage" aria-hidden="true">⌫</span>
+    <span class="y-label">Clear</span><span class="y-key">⌫</span>
+  </button>
+</div>
+
+<p id="controls-line" class="hidden">Cursor: arrows / WASD / click · Space place · Q/E or Tab choose block · R flip wedge · X lift · G sound the surge · ⌫ clear · P pause · M mute</p>
+<div id="toast" class="toast" aria-hidden="true"><span id="toast-text"></span></div>
+
+<section id="screen-menu" class="screen open" aria-label="Main menu">
+  <div class="timber-panel menu-panel">
+    <p class="eyebrow">A storm-harbour block puzzle</p>
+    <h1>The<br><span>Breakwater</span></h1>
+    <p class="lede">A North Sea gale is rolling in. Lay granite on the quay — straight blocks to stop the surge, deflector wedges to turn it aside — then sound the surge and keep every harbour house dry.</p>
+    <button id="btn-play" class="primary" type="button">To the quay</button>
+    <div class="menu-row">
+      <button id="btn-how" class="secondary" type="button">Harbour rules</button>
+      <button id="btn-settings" class="secondary" type="button">Settings</button>
+    </div>
+    <div id="level-cards"></div>
+    <p id="menu-tally" class="tally"></p>
+  </div>
+</section>
+
+<section id="screen-how" class="screen" aria-label="Harbour rules">
+  <div class="timber-panel">
+    <h2>Harbour rules</h2>
+    <ul class="how-list">
+      <li><strong>Place granite</strong> on the quay — move the brass cursor with arrows, WASD or a click, then Space (or click again) to set the block down.</li>
+      <li><strong>Straight blocks</strong> stop a wave cold. <strong>Deflector wedges</strong> turn it aside — R flips whether the wedge throws the wave north or south. Q/E or Tab chooses the block.</li>
+      <li>Waves roll in from the <strong>marked sea lanes</strong> on the west edge. <strong>Reefs</strong> stop waves too, and they cannot be lifted. X lifts your own block back into the yard.</li>
+      <li><strong>Sound the surge</strong> (G) whenever you like — it is a free rehearsal. If a house floods, rearrange and sound it again. ⌫ clears the quay.</li>
+      <li>Keep <strong>every house dry</strong> within the stone budget. Par earns rank S; spare stones are a harbourmaster's pride.</li>
+    </ul>
+    <button id="btn-how-back" class="primary" type="button">Back to the quay</button>
+  </div>
+</section>
+
+<section id="screen-settings" class="screen" aria-label="Settings">
+  <div class="timber-panel">
+    <h2>Settings</h2>
+    <label class="set-row"><span>Reduce shake</span><input id="set-shake" type="checkbox"></label>
+    <label class="set-row"><span>Reduce flashing</span><input id="set-flash" type="checkbox"></label>
+    <label class="set-row"><span>Sound volume</span><input id="set-volume" type="range" min="0" max="100" value="80"></label>
+    <button id="btn-settings-back" class="primary" type="button">Back</button>
+  </div>
+</section>
+
+<section id="screen-pause" class="screen" aria-label="Paused">
+  <div class="timber-panel">
+    <h2>The gale holds its breath</h2>
+    <p class="lede">Granite waits. The sea does not.</p>
+    <button id="btn-resume" class="primary" type="button">Back to work</button>
+    <div class="menu-row">
+      <button id="btn-pause-restage" class="secondary" type="button">Clear the quay (⌫)</button>
+      <button id="btn-quit" class="secondary" type="button">Menu</button>
+    </div>
+  </div>
+</section>
+
+<section id="screen-complete" class="screen" aria-label="Harbour safe">
+  <div class="timber-panel">
+    <p class="eyebrow">Every house dry</p>
+    <div id="complete-rank" class="rank-stamp">S</div>
+    <h2 id="complete-title">Harbour 1 held</h2>
+    <p id="complete-detail" class="lede"></p>
+    <button id="btn-next" class="primary" type="button">Next harbour</button>
+    <div class="menu-row">
+      <button id="btn-replay" class="secondary" type="button">Lay it again</button>
+      <button id="btn-complete-menu" class="secondary" type="button">Menu</button>
+    </div>
+  </div>
+</section>
+
+<script type="module" src="game.js?v=0.1.0"></script>
+</body>
+</html>
