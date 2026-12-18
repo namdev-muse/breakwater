@@ -1,5 +1,31 @@
 # The Breakwater — devlog
 
+## v0.3.0 — Twelve harbours, three districts (M3)
+
+Harbours 7–12 complete the twelve, across Lighthouse Reach (colder,
+clearer, beam carrying further) and The Storm Wall (green-black sea,
+heavier rain, fewer boats and gulls) — palette, fog, sky, house
+colours and props shift per district, with district headings on the
+menu. Menu compacted so all twelve cards fit 1280×720.
+
+- **Beam's Reach** (par 4): the backstop — a straight block stops a
+  wedge's throw and guards its own lane at once.
+- **The Gull Stairs** (par 5): six lanes, no straights; the last
+  wedge throws its wave clean off the south edge of the quay.
+- **The Lighthouse Teeth** (par 6): six open lanes, reef-row catch.
+- **Foot of the Wall** (par 4): rest beat; a long throw pairs lanes
+  two apart across the gap.
+- **The Bell Wall** (par 5): five lanes abreast, no straights, no
+  reef help — a wall built of wedges alone.
+- **The Storm Wall** (par 6): all seven lanes roll in; the reef row
+  holds the middle.
+- Solver: exact branch-and-bound gained a disjoint-path lower bound
+  (each flooded wave with a disjoint buildable path needs its own
+  stone) plus mid-quay-first branching, so par-6 harbours certify
+  in milliseconds instead of exploding. Still exact, still in tests.
+- Bot gates green on all twelve: random-action 0/500 per harbour,
+  no-input, all-straight-only, straight- and wedge-column spam fail.
+
 ## v0.2.0 — Six harbours (M2)
 
 The Old Quay deepens: harbours 4–6, all solver-certified, budgets
