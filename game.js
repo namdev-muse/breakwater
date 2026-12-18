@@ -1,11 +1,11 @@
-// The Breakwater v0.4.0 — 3D storm-harbour block-placement puzzle.
+// The Breakwater v0.5.0 — 3D storm-harbour block-placement puzzle.
 // Three.js 0.160.0 pinned CDN import map, no build step. Pure sim in
 // physics.js; this file is scene, UI, input, surge animation, audio.
 import * as THREE from 'three';
 import {
   VERSION, LEVELS, W, H, key, createState, applyAction, stonesUsed,
   stonesLeft, stockLeft,
-} from './physics.js?v=0.4.0'; // cache-bust: Pages/CDN must not serve a stale sim
+} from './physics.js?v=0.5.0'; // cache-bust: Pages/CDN must not serve a stale sim
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -46,11 +46,11 @@ function setSky(stops) { // dusk gradient with a pale storm-light band west
 }
 setSky(['#39434b', '#5b686e', '#8d9287', '#c2b490']);
 const camera = new THREE.PerspectiveCamera(44, innerWidth / innerHeight, 0.1, 140);
-const CAM_PLAY = new THREE.Vector3(2.0, 9.2, 15.2);
+const CAM_PLAY = new THREE.Vector3(2.2, 9.9, 16.5); // M5 framing: houses + lighthouse in frame
 // Portrait pulls the camera back so the whole quay stays in frame.
 const camScale = () => (camera.aspect < 1 ? 1 + (1 - camera.aspect) * 1.6 : 1);
 const camPlayPos = () => CAM_PLAY.clone().multiplyScalar(camScale());
-const CAM_LOOK = new THREE.Vector3(-0.9, 0, -0.3);
+const CAM_LOOK = new THREE.Vector3(-0.35, 0, -0.35);
 camera.position.copy(camPlayPos());
 camera.lookAt(CAM_LOOK);
 
@@ -68,25 +68,154 @@ const rim = new THREE.PointLight(0x57a89b, 26, 30);
 rim.position.set(9, 4, 6);
 scene.add(rim);
 
+
+// ---------- procedural textures (M5 PEAK materials pass) ----------
+// Canvas-authored per surface so no hero/world surface is a flat fill:
+// speckled granite, cobbled paving, streaked plaster, brick courses,
+// tarred-timber planks, slate shingles, foam-flecked sea. Seeded, so
+// every load dresses the harbour identically.
+function makeTexture(size, draw, repeat = [1, 1]) {
+  const c = document.createElement('canvas'); c.width = c.height = size;
+  const g = c.getContext('2d');
+  let seed = 424243 + size;
+  const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+  draw(g, size, rnd);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeat[0], repeat[1]);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+const speckle = (g, s, rnd, n, cols, rMax = 2.4) => {
+  for (let i = 0; i < n; i++) {
+    g.fillStyle = cols[Math.floor(rnd() * cols.length)];
+    g.globalAlpha = 0.25 + rnd() * 0.6;
+    g.beginPath(); g.arc(rnd() * s, rnd() * s, 0.6 + rnd() * rMax, 0, 6.29); g.fill();
+  }
+  g.globalAlpha = 1;
+};
+const graniteTex = makeTexture(256, (g, s, rnd) => {
+  g.fillStyle = '#9aa4ab'; g.fillRect(0, 0, s, s);
+  for (let i = 0; i < 26; i++) { // weathered tonal patches
+    g.fillStyle = rnd() > 0.5 ? '#7d878f' : '#9aa3a9'; g.globalAlpha = 0.35;
+    g.beginPath(); g.ellipse(rnd() * s, rnd() * s, 18 + rnd() * 46, 10 + rnd() * 26, rnd() * 3, 0, 6.29); g.fill();
+  }
+  g.globalAlpha = 1;
+  speckle(g, s, rnd, 2600, ['#6b757d', '#a7b0b6', '#5d686f', '#c2c9cd', '#4e585f']);
+  speckle(g, s, rnd, 90, ['#d8cfb8', '#cbbf9e'], 3.2); // barnacle flecks
+  g.strokeStyle = 'rgba(52,60,66,0.55)'; g.lineWidth = 1.4; // hairline cracks
+  for (let i = 0; i < 7; i++) {
+    let x = rnd() * s, y = rnd() * s; g.beginPath(); g.moveTo(x, y);
+    for (let k = 0; k < 5; k++) { x += (rnd() - 0.5) * 44; y += (rnd() - 0.5) * 44; g.lineTo(x, y); }
+    g.stroke();
+  }
+  const grad = g.createLinearGradient(0, s * 0.72, 0, s); // tide-line grime
+  grad.addColorStop(0, 'rgba(38,66,60,0)'); grad.addColorStop(1, 'rgba(38,66,60,0.5)');
+  g.fillStyle = grad; g.fillRect(0, s * 0.72, s, s * 0.28);
+});
+const pavingTex = makeTexture(256, (g, s, rnd) => {
+  g.fillStyle = '#7a8078'; g.fillRect(0, 0, s, s); // mortar joints
+  const cell = s / 4;
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+    const v = 176 + Math.floor(rnd() * 40);
+    g.fillStyle = `rgb(${v},${v + 2},${v - 10})`;
+    const inset = 3 + rnd() * 3;
+    g.beginPath(); g.roundRect(i * cell + inset, j * cell + inset, cell - inset * 2, cell - inset * 2, 9); g.fill();
+    g.fillStyle = 'rgba(255,252,240,0.20)';
+    g.beginPath(); g.roundRect(i * cell + inset + 3, j * cell + inset + 3, cell - inset * 2 - 6, 10, 6); g.fill();
+  }
+  speckle(g, s, rnd, 1500, ['#7c8278', '#c6c9ba', '#666e66']);
+  speckle(g, s, rnd, 60, ['#4d6b5c', '#5d7d68'], 4); // moss in the joints
+});
+const plasterTex = makeTexture(256, (g, s, rnd) => {
+  g.fillStyle = '#f2ead8'; g.fillRect(0, 0, s, s);
+  for (let i = 0; i < 34; i++) { // rain streaks running down
+    g.fillStyle = rnd() > 0.5 ? 'rgba(150,132,100,0.20)' : 'rgba(255,252,244,0.28)';
+    const x = rnd() * s; g.fillRect(x, rnd() * s * 0.4, 2 + rnd() * 7, 60 + rnd() * 170);
+  }
+  speckle(g, s, rnd, 1100, ['#ddd0b2', '#fffaf0', '#c9b992'], 2);
+  const grad = g.createLinearGradient(0, s * 0.8, 0, s);
+  grad.addColorStop(0, 'rgba(70,84,74,0)'); grad.addColorStop(1, 'rgba(70,84,74,0.42)');
+  g.fillStyle = grad; g.fillRect(0, s * 0.8, s, s * 0.2);
+});
+const brickTex = makeTexture(256, (g, s, rnd) => {
+  g.fillStyle = '#cfc4ae'; g.fillRect(0, 0, s, s); // lime mortar
+  const bh = s / 8, bw = s / 3;
+  for (let row = 0; row < 8; row++) for (let col = -1; col < 4; col++) {
+    const v = 0.82 + rnd() * 0.36;
+    g.fillStyle = `rgb(${Math.floor(168 * v)},${Math.floor(96 * v)},${Math.floor(72 * v)})`;
+    g.fillRect(col * bw + (row % 2) * bw / 2 + 3, row * bh + 3, bw - 6, bh - 6);
+  }
+  speckle(g, s, rnd, 900, ['#8a4f3c', '#c07a5c', '#6e3f30'], 2);
+});
+const timberTex = makeTexture(256, (g, s, rnd) => {
+  g.fillStyle = '#7a5f42'; g.fillRect(0, 0, s, s);
+  const ph = s / 5;
+  for (let row = 0; row < 5; row++) {
+    g.fillStyle = `rgba(${40 + rnd() * 30},${28 + rnd() * 20},16,0.35)`;
+    g.fillRect(0, row * ph, s, ph);
+    g.fillStyle = 'rgba(18,12,7,0.85)'; g.fillRect(0, row * ph, s, 3);
+    for (let i = 0; i < 22; i++) { // grain
+      g.strokeStyle = `rgba(30,20,11,${0.16 + rnd() * 0.3})`; g.lineWidth = 1 + rnd();
+      const y = row * ph + 4 + rnd() * (ph - 8);
+      g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(s * 0.3, y + (rnd() - 0.5) * 6, s * 0.7, y + (rnd() - 0.5) * 6, s, y); g.stroke();
+    }
+    g.fillStyle = '#2c2117'; // tarred nail heads
+    for (const x of [14, s - 14]) { g.beginPath(); g.arc(x, row * ph + ph / 2, 3, 0, 6.29); g.fill(); }
+  }
+});
+const roofTex = makeTexture(256, (g, s, rnd) => {
+  g.fillStyle = '#4a555e'; g.fillRect(0, 0, s, s);
+  const rh = s / 7, rw = s / 5;
+  for (let row = 0; row < 7; row++) for (let col = -1; col < 6; col++) {
+    const v = 0.8 + rnd() * 0.45;
+    g.fillStyle = `rgb(${Math.floor(96 * v)},${Math.floor(110 * v)},${Math.floor(120 * v)})`;
+    g.fillRect(col * rw + (row % 2) * rw / 2 + 2, row * rh + 2, rw - 4, rh - 2);
+    g.fillStyle = 'rgba(10,14,16,0.5)';
+    g.fillRect(col * rw + (row % 2) * rw / 2 + 2, (row + 1) * rh - 5, rw - 4, 5);
+  }
+  speckle(g, s, rnd, 500, ['#39434a', '#7d8b93', '#5d7268'], 2);
+}, [2, 2]);
+const seaTex = makeTexture(256, (g, s, rnd) => {
+  g.fillStyle = '#b7cec6'; g.fillRect(0, 0, s, s); // light base: district colour tints it
+  for (let i = 0; i < 46; i++) { // swell shading bands
+    g.fillStyle = rnd() > 0.5 ? 'rgba(90,140,132,0.20)' : 'rgba(240,252,248,0.18)';
+    g.beginPath(); g.ellipse(rnd() * s, rnd() * s, 26 + rnd() * 60, 5 + rnd() * 9, (rnd() - 0.5) * 0.5, 0, 6.29); g.fill();
+  }
+  speckle(g, s, rnd, 700, ['#ffffff', '#e8f6f0'], 1.8); // foam flecks
+}, [9, 7]);
+const foamTex = makeTexture(128, (g, s, rnd) => {
+  g.clearRect(0, 0, s, s);
+  for (let i = 0; i < 90; i++) {
+    const a = rnd() * 6.29, r = Math.sqrt(rnd()) * s * 0.46;
+    g.fillStyle = '#ffffff'; g.globalAlpha = 0.25 + rnd() * 0.7;
+    g.beginPath(); g.arc(s / 2 + Math.cos(a) * r, s / 2 + Math.sin(a) * r, 2 + rnd() * 9, 0, 6.29); g.fill();
+  }
+  g.globalAlpha = 1;
+});
+
 // ---------- shared materials / helpers ----------
 const M = {
-  granite: new THREE.MeshStandardMaterial({ color: 0x8f979e, roughness: 0.92, flatShading: true }),
-  graniteTop: new THREE.MeshStandardMaterial({ color: 0x99a2a8, roughness: 0.85, flatShading: true }),
-  graniteDark: new THREE.MeshStandardMaterial({ color: 0x565f66, roughness: 0.95, flatShading: true }),
+  granite: new THREE.MeshStandardMaterial({ map: graniteTex, bumpMap: graniteTex, bumpScale: 0.6, roughness: 0.92 }),
+  graniteTop: new THREE.MeshStandardMaterial({ map: graniteTex, bumpMap: graniteTex, bumpScale: 0.4, color: 0xd6dde1, roughness: 0.85 }),
+  graniteDark: new THREE.MeshStandardMaterial({ map: graniteTex, bumpMap: graniteTex, bumpScale: 0.6, color: 0x7e888f, roughness: 0.95 }),
   brass: new THREE.MeshStandardMaterial({ color: 0xb08d4f, roughness: 0.38, metalness: 0.75 }),
-  timber: new THREE.MeshStandardMaterial({ color: 0x4a3826, roughness: 0.9 }),
-  roofSlate: new THREE.MeshStandardMaterial({ color: 0x3e4a52, roughness: 0.85, flatShading: true }),
-  roofRed: new THREE.MeshStandardMaterial({ color: 0x8a4438, roughness: 0.85, flatShading: true }),
-  cream: new THREE.MeshStandardMaterial({ color: 0xe9dcbc, roughness: 0.9 }),
-  ochre: new THREE.MeshStandardMaterial({ color: 0xc9974f, roughness: 0.9 }),
-  brick: new THREE.MeshStandardMaterial({ color: 0x9a5a44, roughness: 0.92 }),
+  brassBright: new THREE.MeshStandardMaterial({ color: 0xd8ae5e, roughness: 0.3, metalness: 0.8, emissive: 0x6e4f14, emissiveIntensity: 0.55 }),
+  timber: new THREE.MeshStandardMaterial({ map: timberTex, color: 0xa88a68, roughness: 0.9 }),
+  roofSlate: new THREE.MeshStandardMaterial({ map: roofTex, roughness: 0.85 }),
+  roofRed: new THREE.MeshStandardMaterial({ map: roofTex, color: 0xc4745e, roughness: 0.85 }),
+  cream: new THREE.MeshStandardMaterial({ map: plasterTex, color: 0xe9dcbc, roughness: 0.9 }),
+  ochre: new THREE.MeshStandardMaterial({ map: plasterTex, color: 0xc9974f, roughness: 0.9 }),
+  brick: new THREE.MeshStandardMaterial({ map: brickTex, roughness: 0.92 }),
   windowLit: new THREE.MeshStandardMaterial({ color: 0xffc46b, emissive: 0xffa63e, emissiveIntensity: 1.6 }),
   windowDark: new THREE.MeshStandardMaterial({ color: 0x2c383e, roughness: 0.4, metalness: 0.3 }),
-  foam: new THREE.MeshStandardMaterial({ color: 0xf4f7f2, roughness: 0.6, transparent: true, opacity: 0.92 }),
-  sea: new THREE.MeshStandardMaterial({ color: 0x27665e, roughness: 0.32, metalness: 0.12, flatShading: true }),
-  rock: new THREE.MeshStandardMaterial({ color: 0x67727a, roughness: 0.97, flatShading: true }),
+  foamSolid: new THREE.MeshStandardMaterial({ color: 0xf4f7f2, roughness: 0.55, emissive: 0x39423e, emissiveIntensity: 0.35 }),
+  foam: new THREE.MeshStandardMaterial({ map: foamTex, color: 0xf4f7f2, roughness: 0.6, transparent: true, opacity: 0.95, alphaTest: 0.04, depthWrite: false }),
+  sea: new THREE.MeshStandardMaterial({ map: seaTex, color: 0x27665e, roughness: 0.32, metalness: 0.12, flatShading: true }),
+  rock: new THREE.MeshStandardMaterial({ map: graniteTex, bumpMap: graniteTex, bumpScale: 0.8, color: 0x8b979f, roughness: 0.97, flatShading: true }),
   lighthouseRed: new THREE.MeshStandardMaterial({ color: 0xa63a2e, roughness: 0.8 }),
-  white: new THREE.MeshStandardMaterial({ color: 0xf0ead8, roughness: 0.85 }),
+  white: new THREE.MeshStandardMaterial({ map: plasterTex, color: 0xf0ead8, roughness: 0.85 }),
   barnacle: new THREE.MeshStandardMaterial({ color: 0xd8cfb8, roughness: 0.9, flatShading: true }),
 };
 function box(w, h, d, mat, x = 0, y = 0, z = 0) {
@@ -135,9 +264,10 @@ scene.add(quay);
   for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) {
     const tone = 0.9 + dress() * 0.22;
     const mat = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(0x9a9c90).multiplyScalar(tone), roughness: 0.94,
+      map: pavingTex, bumpMap: pavingTex, bumpScale: 0.35,
+      color: new THREE.Color(0xd9dcc9).multiplyScalar(tone), roughness: 0.94,
     });
-    if (laneRows.has(y) && x < 8) mat.color.lerp(new THREE.Color(0x3f7a6e), 0.45);
+    if (laneRows.has(y) && x < 8) mat.color.lerp(new THREE.Color(0x3f7a6e), 0.26);
     const p = cellToWorld(x, y);
     const cell = box(0.94, 0.07, 0.94, mat, p.x, 0.015, p.z);
     cell.castShadow = false;
@@ -197,7 +327,7 @@ function buildLaneMarkers(level) {
     laneGroup.add(strip);
     // foam chevrons + buoy on the north edge, pointing south
     for (let i = 0; i < 3; i++) {
-      const chev = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.85, 4), M.foam);
+      const chev = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.85, 4), M.foamSolid);
       chev.rotation.set(Math.PI / 2, 0, 0);
       chev.scale.set(1, 1, 0.32);
       chev.position.set(p.x, 0.12, -4.7 - i * 1.05);
@@ -218,7 +348,7 @@ function buildLaneMarkers(level) {
   for (const row of level.lanes) {
     const p = cellToWorld(0, row);
     for (let i = 0; i < 3; i++) {
-      const chev = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.85, 4), M.foam);
+      const chev = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.85, 4), M.foamSolid);
       chev.rotation.set(-Math.PI / 2, 0, -Math.PI / 2);
       chev.scale.set(1, 1, 0.32);
       chev.position.set(p.x - 1.6 - i * 1.15, -0.4, p.z);
@@ -260,13 +390,28 @@ function buildHouse(x, y, i, backdrop = false) {
   g.add(roof);
   const chimney = box(0.18, 0.5, 0.18, M.brick, 0.12, hgt + 0.42, -0.2);
   g.add(chimney);
+  g.add(box(0.9, 0.18, 0.94, M.graniteDark, 0, 0.09, 0)); // stone plinth
+  g.add(box(0.14, 0.09, 0.98, M.timber, 0, hgt + 0.52, 0)); // roof ridge beam
   const windows = [];
   for (const [wy, wz] of [[0.72, -0.22], [0.72, 0.22], [0.32, 0]]) {
     if (wy > hgt - 0.25) continue;
     const lit = dress() > 0.3;
-    const win = box(0.04, 0.24, 0.2, lit ? M.windowLit.clone() : M.windowDark, -0.42, wy, wz);
+    const frame = box(0.03, 0.32, 0.28, M.timber, -0.42, wy, wz);
+    frame.castShadow = false;
+    const win = box(0.04, 0.24, 0.2, lit ? M.windowLit.clone() : M.windowDark, -0.43, wy, wz);
     win.castShadow = false;
-    g.add(win);
+    g.add(frame, win);
+    windows.push(win);
+  }
+  // south-face windows: the camera reads the street from the south-east
+  for (const [wy, wx] of [[0.72, -0.18], [0.38, 0.16]]) {
+    if (wy > hgt - 0.25) continue;
+    const lit = dress() > 0.35;
+    const frame = box(0.28, 0.32, 0.03, M.timber, wx, wy, 0.43);
+    frame.castShadow = false;
+    const win = box(0.2, 0.24, 0.04, lit ? M.windowLit.clone() : M.windowDark, wx, wy, 0.44);
+    win.castShadow = false;
+    g.add(frame, win);
     windows.push(win);
   }
   const door = box(0.05, 0.5, 0.26, M.timber, -0.42, 0.25, 0.3);
@@ -320,7 +465,7 @@ function buildReefs(level) {
       r.castShadow = true; r.receiveShadow = true;
       g.add(r);
     }
-    const foam = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.07, 7, 20), M.foam);
+    const foam = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.07, 7, 20), M.foamSolid);
     foam.rotation.x = Math.PI / 2; foam.position.y = 0.07; foam.scale.z = 0.5;
     g.add(foam);
     g.position.set(p.x, 0.02, p.z);
@@ -345,10 +490,10 @@ function wedgeGeometry(dir) {
   geo.translate(0, 0.83, 0);
   return geo;
 }
-function makeBlockMesh(block, ghost = false) {
+function makeBlockMesh(block, ghost = false, invalid = false) {
   const g = new THREE.Group();
   const mat = ghost
-    ? new THREE.MeshStandardMaterial({ color: 0x9fd8cf, roughness: 0.4, transparent: true, opacity: 0.45 })
+    ? new THREE.MeshStandardMaterial({ color: invalid ? 0xd86a52 : 0x9fd8cf, roughness: 0.4, transparent: true, opacity: invalid ? 0.38 : 0.45, emissive: invalid ? 0x5e1c10 : 0x0d3330, emissiveIntensity: 0.7 })
     : M.granite;
   if (block.type === 'straight') {
     const body = box(0.88, 0.7, 0.88, mat, 0, 0.42, 0);
@@ -357,9 +502,14 @@ function makeBlockMesh(block, ghost = false) {
     g.add(groove);
     const plinth = box(0.96, 0.16, 0.96, ghost ? mat : M.graniteDark, 0, 0.1, 0);
     g.add(body, cap, plinth);
+    if (!ghost) { // iron lifting ring set into the cap
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.028, 7, 16), M.brassBright);
+      ring.rotation.x = Math.PI / 2.6; ring.position.y = 0.94; ring.castShadow = true;
+      g.add(ring);
+    }
     if ((block.height || 1) >= 2) {
       g.add(box(0.7, 0.5, 0.7, mat, 0, 1.12, 0));
-      g.add(box(0.78, 0.1, 0.78, ghost ? mat : M.brass, 0, 0.95, 0)); // brass tide band
+      g.add(box(0.8, 0.13, 0.8, ghost ? mat : M.brassBright, 0, 0.95, 0)); // brass tide band
       g.add(box(0.58, 0.12, 0.58, ghost ? mat : M.graniteTop, 0, 1.42, 0));
     }
   } else {
@@ -367,7 +517,7 @@ function makeBlockMesh(block, ghost = false) {
     wedge.castShadow = true; wedge.receiveShadow = true;
     g.add(wedge);
     // brass arrow plate on top showing the throw direction
-    const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.23, 0.58, 4), ghost ? mat : M.brass);
+    const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.27, 0.66, 4), ghost ? mat : M.brassBright);
     arrow.rotation.x = block.dir === 'S' ? Math.PI / 2 : -Math.PI / 2;
     arrow.scale.z = 0.35;
     arrow.position.set(0.14, 0.92, 0);
@@ -385,7 +535,7 @@ function makeBlockMesh(block, ghost = false) {
         side === 2 ? -0.44 : side === 3 ? 0.44 : off);
       g.add(b);
     }
-    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.06, 7, 22), M.foam);
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.06, 7, 22), M.foamSolid);
     collar.rotation.x = Math.PI / 2; collar.position.y = 0.06; collar.scale.z = 0.55;
     g.add(collar);
   }
@@ -426,14 +576,18 @@ scene.add(cursorGroup);
   }
 }
 let ghostMesh = null;
+let ghostValid = true;
 function syncCursor() {
   const p = cellToWorld(state.cursor.x, state.cursor.y);
   cursorGroup.position.set(p.x, 0.05, p.z);
   if (ghostMesh) { cursorGroup.remove(ghostMesh); ghostMesh = null; }
   const occupied = state.placements.has(key(state.cursor.x, state.cursor.y));
+  const blocked = level.reefs.some(([x, y]) => x === state.cursor.x && y === state.cursor.y)
+    || level.houses.some(([x, y]) => x === state.cursor.x && y === state.cursor.y);
+  ghostValid = !occupied && !blocked;
   if (!occupied && mode === 'play') {
     ghostMesh = makeBlockMesh(
-      { type: state.selected, dir: state.deflDir, height: 1 }, true);
+      { type: state.selected, dir: state.deflDir, height: 1 }, true, blocked);
     ghostMesh.position.y = 0.02;
     cursorGroup.add(ghostMesh);
   }
@@ -470,8 +624,8 @@ let lighthouseBeam = null;
   const rocks = new THREE.Mesh(new THREE.IcosahedronGeometry(1.5, 0), M.rock);
   rocks.scale.y = 0.45; rocks.position.y = -0.5; rocks.castShadow = true;
   lh.add(rocks);
-  lh.position.set(-11.8, -0.1, -7.6);
-  lh.scale.setScalar(0.88);
+  lh.position.set(-10.3, -0.1, -6.5);
+  lh.scale.setScalar(0.76);
   scene.add(lh);
   scene.userData.lighthouse = lh;
 }
@@ -643,21 +797,21 @@ const DISTRICT_HOUSES = {
 const DISTRICT_LOOKS = {
   'The Old Quay': {
     sky: ['#39434b', '#5b686e', '#8d9287', '#c2b490'],
-    fog: 0x46525a, fogNear: 26, fogFar: 62, sea: 0x27665e,
+    fog: 0x46525a, fogNear: 26, fogFar: 62, sea: 0x1f5750,
     sun: 0xe8d9b0, sunI: 2.1, hemiI: 1.08, rim: 0x57a89b, rimI: 26,
     exposure: 1.12, rain: 0.34, beam: 0.055, boats: 3, gulls: 7,
     cliff: 0x5a686e, far: 0x6d7a7c, cloud: 0x424e55,
   },
   'Lighthouse Reach': {
     sky: ['#2e3a44', '#4d5f68', '#7e8b84', '#c9b98f'],
-    fog: 0x3d4c54, fogNear: 30, fogFar: 72, sea: 0x1f5c5e,
+    fog: 0x3d4c54, fogNear: 30, fogFar: 72, sea: 0x1a4f52,
     sun: 0xf0deb2, sunI: 2.3, hemiI: 1.0, rim: 0x4fae9d, rimI: 34,
     exposure: 1.16, rain: 0.26, beam: 0.1, boats: 3, gulls: 7,
     cliff: 0x4e5e66, far: 0x61737a, cloud: 0x38444c,
   },
   'The Storm Wall': {
     sky: ['#232b31', '#3a464c', '#5f6a63', '#97896c'],
-    fog: 0x303c40, fogNear: 20, fogFar: 50, sea: 0x17463f,
+    fog: 0x303c40, fogNear: 20, fogFar: 50, sea: 0x143f3a,
     sun: 0xd9c49a, sunI: 1.7, hemiI: 0.92, rim: 0x3f8a7c, rimI: 20,
     exposure: 1.06, rain: 0.52, beam: 0.085, boats: 1, gulls: 3,
     cliff: 0x424f55, far: 0x525f63, cloud: 0x2c363c,
@@ -876,7 +1030,7 @@ function doAction(action, { quietDenial = false } = {}) {
 function startSurgeAnim(r) {
   sfx.surge();
   const waves = r.result.waves.map((w, i) => ({
-    ...w, delay: i * 0.22, t: 0, crest: makeCrest(), splashed: false,
+    ...w, delay: i * 0.3, t: 0, crest: makeCrest(), splashed: false,
   }));
   for (const w of waves) scene.add(w.crest);
   surgeAnim = { waves, t: 0, result: r };
@@ -890,11 +1044,18 @@ function makeCrest() {
   body.position.y = 0.28;
   body.castShadow = true;
   g.add(body);
-  for (let i = 0; i < 8; i++) {
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.2 + dress() * 0.16, 9, 7), M.foam);
-    cap.position.set((dress() - 0.5) * 0.8, 0.55 + dress() * 0.18, (dress() - 0.5) * 0.7);
+  for (let i = 0; i < 10; i++) {
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.18 + dress() * 0.17, 9, 7), M.foamSolid);
+    cap.position.set((dress() - 0.5) * 0.85, 0.55 + dress() * 0.2, (dress() - 0.5) * 0.75);
     g.add(cap);
   }
+  // curling foam lip on the leading edge + trailing wash disc
+  const lip = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.13, 8, 18, Math.PI), M.foamSolid);
+  lip.rotation.set(0, Math.PI / 2, 0); lip.position.set(0.42, 0.42, 0);
+  g.add(lip);
+  const wash = new THREE.Mesh(new THREE.CircleGeometry(0.78, 18), M.foam);
+  wash.rotation.x = -Math.PI / 2; wash.position.set(-0.35, 0.03, 0);
+  g.add(wash);
   g.visible = false;
   return g;
 }
@@ -1082,6 +1243,7 @@ function animate() {
       Math.sin((x + z) * 0.32 + t * 0.7) * 0.08;
   }
   pos.needsUpdate = true; // flatShading derives face normals in-shader
+  seaTex.offset.set((t * 0.008) % 1, (t * 0.005) % 1); // foam-fleck drift
 
   for (const f of foamPatches) {
     const s = 0.85 + Math.sin(t * 1.6 + f.phase) * 0.22;
@@ -1158,7 +1320,7 @@ function animate() {
         const [lx, ly] = w.path[0];
         pts.push(cellToWorld(lx + (w.from === 'N' ? 0 : 1.4), ly + (w.from === 'N' ? 1.4 : 0)));
       }
-      const speed = 6.4; // cells per second
+      const speed = 5.0; // cells per second — readable crest-by-crest (M5)
       const dist = local * speed;
       const seg = Math.floor(dist);
       if (seg >= pts.length - 1) {
@@ -1260,6 +1422,7 @@ window.__breakwater = {
     tide: level.tide || 'low',
     northLanes: level.storm ? [...level.storm.northLanes] : [],
     salvage: state.salvage,
+    ghostValid,
     budget: state.budget,
     flooded: state.lastSurge ? [...state.lastSurge.flooded] : null,
     placements: [...state.placements.entries()].map(([k, b]) => ({ at: k, ...b })),

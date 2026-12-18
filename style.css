@@ -1,4 +1,4 @@
-/* The Breakwater v0.4.0 — weathered harbour-notice / tarred-timber
+/* The Breakwater v0.5.0 — weathered harbour-notice / tarred-timber
    UI kit with brass fittings, custom-authored for this game.
    Palette: slate-grey dusk, teal-green sea, granite, ochre/cream
    houses, brass, lighthouse red. Serif display type throughout. */
@@ -73,7 +73,10 @@ button:focus-visible { outline: 2px solid #e8c87a; outline-offset: 2px; }
 /* ---- harbour notice (stage card) ---- */
 #stagecard {
   position: fixed; top: 14px; right: 14px; z-index: 5; width: 272px;
-  background: linear-gradient(170deg, #f4ead2, #e7d9b8);
+  background:
+    repeating-linear-gradient(0deg, rgba(140,116,74,0.07) 0 1px, transparent 1px 22px),
+    radial-gradient(ellipse at 18% 8%, rgba(176,141,79,0.28), transparent 55%),
+    linear-gradient(170deg, #f6ecd6, #e3d2ac);
   color: #33302a; border: 1px solid #b8a678; border-radius: 3px;
   padding: 14px 16px 12px; transform: rotate(0.6deg);
   box-shadow: 0 12px 30px rgba(0,0,0,0.5);
@@ -170,9 +173,11 @@ button:focus-visible { outline: 2px solid #e8c87a; outline-offset: 2px; }
 .surge-btn:disabled { opacity: 0.55; cursor: wait; transform: none; }
 
 #controls-line {
-  position: fixed; left: 14px; bottom: 12px; z-index: 4;
-  font-size: 12.5px; font-style: italic; color: rgba(242,232,213,0.75);
-  text-shadow: 0 1px 3px rgba(0,0,0,0.8);
+  position: fixed; left: 14px; bottom: 10px; z-index: 4;
+  font-size: 13px; font-style: italic; color: #f2e8d5;
+  background: rgba(24,18,12,0.82); border: 1px solid rgba(176,141,79,0.65);
+  border-radius: 4px; padding: 5px 12px;
+  text-shadow: 0 1px 2px rgba(0,0,0,0.9);
 }
 
 /* ---- toast (named denials + events) ---- */
@@ -183,12 +188,15 @@ button:focus-visible { outline: 2px solid #e8c87a; outline-offset: 2px; }
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 .toast span {
-  display: inline-block; padding: 9px 20px; font-size: 16px; font-style: italic;
-  background: linear-gradient(170deg, #f4ead2, #e7d9b8); color: #4a2c20;
-  border: 1.5px solid #8a2f26; border-radius: 3px; transform: rotate(-0.5deg);
-  box-shadow: 0 10px 26px rgba(0,0,0,0.55);
+  display: inline-block; padding: 11px 24px; font-size: 17px; font-weight: bold;
+  background:
+    repeating-linear-gradient(0deg, rgba(0,0,0,0.22) 0 2px, transparent 2px 30px),
+    linear-gradient(160deg, #43331f, #2a1f13);
+  color: #ffe9bd; border: 2px solid #c0503c; border-radius: 5px; transform: rotate(-0.5deg);
+  box-shadow: 0 12px 30px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,240,200,0.2);
+  text-shadow: 0 1px 3px rgba(0,0,0,0.9);
 }
-.toast.good span { border-color: #2e6f3a; color: #24401f; }
+.toast.good span { border-color: #7fb069; color: #dff3cf; }
 
 /* ---- screens ---- */
 .screen {
@@ -196,7 +204,10 @@ button:focus-visible { outline: 2px solid #e8c87a; outline-offset: 2px; }
   align-items: center; justify-content: flex-start; padding: 4vh 5vw;
   background: linear-gradient(90deg, rgba(14,20,22,0.62) 0%, rgba(14,20,22,0.25) 55%, transparent 80%);
 }
-.screen.open { display: flex; }
+.screen.open { display: flex; animation: screen-in 0.35s ease; }
+@keyframes screen-in { from { opacity: 0; } to { opacity: 1; } }
+#hud:not(.hidden), #yard:not(.hidden), #stagecard:not(.hidden) { animation: chrome-in 0.5s cubic-bezier(0.2, 1.3, 0.4, 1); }
+@keyframes chrome-in { from { opacity: 0; translate: 0 14px; } to { opacity: 1; translate: 0 0; } }
 #screen-how, #screen-settings, #screen-pause, #screen-complete { justify-content: center; background: rgba(14,20,22,0.45); }
 .timber-panel {
   width: min(520px, 92vw); max-height: 94vh; overflow-y: auto;
