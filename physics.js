@@ -194,7 +194,8 @@ export function createState(level) {
   return {
     levelId: level.id,
     cursor: { x: 3, y: 3 },
-    selected: 'straight',
+    // A yard with no straights (Harbour 5) starts on the wedge.
+    selected: level.stock.straight > 0 ? 'straight' : 'deflector',
     deflDir: 'N',
     placements: new Map(),
     budget: level.budget,
