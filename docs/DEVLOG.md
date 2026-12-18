@@ -1,5 +1,17 @@
 # The Breakwater — devlog
 
+## v1.0.0 — Release (M6)
+
+The Breakwater ships: twelve harbours across three districts (The Old
+Quay, Lighthouse Reach, The Storm Wall), granite straights and
+deflector wedges against a deterministic surge, and three bound depth
+systems — high tide overtopping single straights, a salvage economy
+(reinforce / extra stone), and the north storm schedule. Every par is
+certified by an exact minimum-stone solver; random, no-input and
+one-strategy bots fail every harbour. Release-only bump from the
+playtested v0.5.0 build — no gameplay, feel or UI changes. Final live
+playthrough FUN GO; visual scorecard average 2.6, no category below 2.
+
 ## v0.5.0 — The harbour gets its weather (M5 PEAK presentation)
 
 - **Procedural materials everywhere**: canvas-authored speckled
