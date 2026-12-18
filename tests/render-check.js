@@ -1,4 +1,4 @@
-// The Breakwater v0.4.0 — headless render check: menu over the live
+// The Breakwater v0.5.0 — headless render check: menu over the live
 // storm-harbour scene, denial names itself, a straight-block line wins
 // Harbour 1 through public keyboard inputs, an empty-quay surge floods
 // Harbour 2, sealed chips answer by name, pause/settings/how screens,
@@ -16,14 +16,14 @@ const waitIdle = () => page.waitForFunction(
   () => window.__breakwater && !window.__breakwater.animating(), null, { timeout: 20000 });
 const jsClick = (sel) => page.evaluate((q) => document.querySelector(q).click(), sel);
 const state = () => page.evaluate(() => window.__breakwater.state());
-const keys = async (...ks) => { for (const k of ks) { await page.keyboard.press(k); await page.waitForTimeout(90); } };
+const keys = async (...ks) => { for (const k of ks) { await page.keyboard.press(k); await page.waitForTimeout(50); } };
 
 try {
   await game.goto();
   check('menu renders', await page.locator('#screen-menu.open').count() === 1);
   check('title is The Breakwater',
     (await page.locator('#screen-menu h1').innerText()).includes('Breakwater'));
-  check('hook reports v0.4.0', await page.evaluate(() => window.__breakwater.version) === '0.4.0');
+  check('hook reports v0.5.0', await page.evaluate(() => window.__breakwater.version) === '0.5.0');
   check('twelve harbour cards', await page.locator('.level-card').count() === 12);
   check('three district headings', await page.locator('.district-label').count() === 3);
   check('canvas present', await page.locator('#canvas-wrap canvas').count() === 1);
@@ -48,6 +48,7 @@ try {
   check('house denial names itself',
     (await page.locator('#toast-text').innerText()).includes('house'));
   check('denial spent no stone', (await state()).used === 0);
+  check('ghost reads invalid on a house cell (M5)', (await state()).ghostValid === false);
   await keys('ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft'); // back to (3,3)
   await keys('ArrowUp', 'ArrowUp', 'Space'); // straight at (3,1)
   await keys('ArrowDown', 'ArrowDown', 'ArrowDown', 'Space'); // straight at (3,4)
