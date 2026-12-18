@@ -1,4 +1,4 @@
-// The Breakwater v0.2.0 — pure deterministic simulation.
+// The Breakwater v0.3.0 — pure deterministic simulation.
 // No DOM, no Three.js, no Math.random. Wave propagation, placement
 // rules, named free denials, win check, exact minimum-stone solver,
 // and the three depth systems (tide height, salvage economy, storm
@@ -13,7 +13,7 @@
 // A wave that enters a house cell floods that house. A wave that
 // leaves the grid, or loops back on itself, dissipates harmlessly.
 
-export const VERSION = '0.2.0';
+export const VERSION = '0.3.0';
 export const W = 9;
 export const H = 7;
 
@@ -97,6 +97,76 @@ export const LEVELS = [
     stock: { straight: 1, deflector: 4 },
     par: 4, budget: 6,
     hint: 'Five lanes and one straight block. Let the reef and the wedges share the work — a column of stone can hold more than its own lane.',
+  },
+  {
+    // Lighthouse Reach opens with the backstop: a wedge throws its
+    // wave south into a straight block, which stops the throw and
+    // guards its own lane — two lanes, two stones, no chain needed.
+    id: 7, name: "Beam's Reach", district: 'Lighthouse Reach',
+    lanes: [0, 2, 4, 6],
+    houses: housesRow(),
+    reefs: [[6, 1], [6, 5], [5, 3]],
+    stock: { straight: 2, deflector: 3 },
+    par: 4, budget: 6,
+    hint: 'Past the lighthouse the yard lends two straights. A straight block can backstop a wedge\'s throw and guard its own lane at once.',
+  },
+  {
+    // Six lanes, no straights: the reef guards lane 2, alternating
+    // pairs hold 0/1 and 4/5, and the last wedge throws lane 6
+    // clean off the south edge of the quay.
+    id: 8, name: 'The Gull Stairs', district: 'Lighthouse Reach',
+    lanes: [0, 1, 2, 4, 5, 6],
+    houses: housesRow(),
+    reefs: [[5, 2], [2, 3], [7, 3]],
+    stock: { straight: 0, deflector: 6 },
+    par: 5, budget: 7,
+    hint: 'Six lanes and not one straight block. The reef holds lane 3\'s neighbour — mind which lane it actually guards, and remember a wedge can throw a wave off the quay edge.',
+  },
+  {
+    // Lighthouse Reach climax: six open lanes, par 6. The reef row
+    // catches lane 2 thrown south; pairs hold the rest and the one
+    // straight anchors the south end.
+    id: 9, name: "The Lighthouse Teeth", district: 'Lighthouse Reach',
+    lanes: [0, 1, 2, 4, 5, 6],
+    houses: housesRow(),
+    reefs: [[4, 3], [6, 3], [1, 3]],
+    stock: { straight: 1, deflector: 6 },
+    par: 6, budget: 8,
+    hint: 'Every lane but the reef row is open, and par is six stones. Pairs of wedges, the reef as a catch, one straight to anchor the south.',
+  },
+  {
+    // Storm Wall rest beat: the reef guards the middle lane and a
+    // long throw across the gap pairs lanes 0 and 2.
+    id: 10, name: 'Foot of the Wall', district: 'The Storm Wall',
+    lanes: [0, 2, 3, 5, 6],
+    houses: housesRow(),
+    reefs: [[4, 3], [6, 1], [2, 4]],
+    stock: { straight: 1, deflector: 4 },
+    par: 4, budget: 6,
+    hint: 'The Storm Wall district: darker water, same granite. A wedge throw travels the whole column — lanes two apart can still catch each other.',
+  },
+  {
+    // Five middle lanes, no straights, no reef help: a full
+    // alternating bell-wall of wedges, the last throwing south
+    // off the quay.
+    id: 11, name: 'The Bell Wall', district: 'The Storm Wall',
+    lanes: [1, 2, 3, 4, 5],
+    houses: housesRow(),
+    reefs: [[6, 0], [6, 6], [2, 0]],
+    stock: { straight: 0, deflector: 6 },
+    par: 5, budget: 7,
+    hint: 'Five lanes abreast and no straights, no reef on any lane. Build the wall out of wedges alone — every throw must land on a catcher.',
+  },
+  {
+    // Finale of the twelve: all seven lanes roll in. The reef row
+    // guards the middle; six stones hold the rest at par.
+    id: 12, name: 'The Storm Wall', district: 'The Storm Wall',
+    lanes: [0, 1, 2, 3, 4, 5, 6],
+    houses: housesRow(),
+    reefs: [[5, 3], [2, 3], [7, 3]],
+    stock: { straight: 1, deflector: 6 },
+    par: 6, budget: 8,
+    hint: 'All seven lanes. The reef row holds the middle — everything else is yours: pairs, a reef catch, and one straight for the south end.',
   },
 ];
 
@@ -355,10 +425,33 @@ export function solve(level, opts = {}) {
   const placements = new Map();
   const houses = houseSet(level);
   const reefs = reefSet(level);
-
+  const seen = new Map();
+  // Lower bound on stones still needed: a greedy set of flooded
+  // waves whose buildable path cells are pairwise disjoint — each
+  // such wave needs its own new stone, since any solution must
+  // build on its path and no stone can sit on two disjoint paths.
+  // Keeps par-6 harbours certifiable in milliseconds.
+  function lowerBound(result) {
+    const used = new Set();
+    let lb = 0;
+    const floods = result.waves.filter((w) => w.flooded)
+      .sort((a, b) => a.path.length - b.path.length);
+    for (const w of floods) {
+      const cells = w.path.map(([x, y]) => key(x, y))
+        .filter((k) => !houses.has(k) && !reefs.has(k) && !placements.has(k));
+      if (cells.some((k) => used.has(k))) continue;
+      lb++;
+      for (const k of cells) used.add(k);
+    }
+    return lb;
+  }
   function dfs() {
     if (best && placements.size >= best.length) return;
     if (placements.size > budget) return;
+    const sig = [...placements.entries()]
+      .map(([k, b]) => k + b.type[0] + (b.dir || '')).sort().join(';');
+    if (seen.has(sig) && seen.get(sig) <= placements.size) return;
+    seen.set(sig, placements.size);
     const result = simulate(level, placements, opts);
     if (result.dry) {
       best = [...placements.entries()].map(([k, b]) => {
@@ -368,6 +461,9 @@ export function solve(level, opts = {}) {
       return;
     }
     if (placements.size === budget) return;
+    const lb = lowerBound(result);
+    if (best && placements.size + lb >= best.length) return;
+    if (placements.size + lb > budget) return;
     const floodedWave = result.waves.find((w) => w.flooded);
     const cells = [];
     const seenCell = new Set();
@@ -377,6 +473,9 @@ export function solve(level, opts = {}) {
       seenCell.add(k);
       cells.push([x, y]);
     }
+    // Mid-quay columns first: chains and backstops live there, so a
+    // good incumbent is found early and the bound can prune.
+    cells.sort((a, b) => Math.abs(a[0] - 3.5) - Math.abs(b[0] - 3.5));
     // Try straights first (they end waves), then both wedge throws.
     const kinds = [
       { type: 'straight', dir: null },

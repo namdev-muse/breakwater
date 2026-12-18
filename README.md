@@ -24,7 +24,7 @@ sound the surge and keep every harbour house dry.
 - Keep every house dry within the stone budget. Par earns rank **S**;
   spare stones bank as salvage. **P** pauses, **M** mutes.
 
-## Harbours (v0.2.0)
+## Harbours (v0.3.0)
 
 1. **First Gale** — straight granite and a helpful reef (par 3).
 2. **The Deflector's Lesson** — one straight in the yard; wedges must
@@ -37,6 +37,21 @@ sound the surge and keep every harbour house dry.
    one column catch each other's waves (par 3).
 6. **The Old Quay's Teeth** — five lanes, one straight, reef and
    wedge chain sharing the work (par 4).
+
+*Lighthouse Reach* — colder water, the beam carrying further:
+
+7. **Beam's Reach** — the backstop: a straight stops a wedge's throw
+   and guards its own lane (par 4).
+8. **The Gull Stairs** — six lanes, no straights; a wedge throws the
+   last wave clean off the quay edge (par 5).
+9. **The Lighthouse Teeth** — six open lanes, reef-row catch, one
+   straight to anchor the south (par 6).
+
+*The Storm Wall* — darker sea, heavier rain:
+
+10. **Foot of the Wall** — a long throw pairs lanes two apart (par 4).
+11. **The Bell Wall** — five lanes abreast, wedges alone (par 5).
+12. **The Storm Wall** — all seven lanes roll in (par 6).
 
 Pars are certified by an exact minimum-stone solver in the test suite,
 never by formula. Sealed for later harbours: tide height (high water

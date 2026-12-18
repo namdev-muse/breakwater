@@ -1,11 +1,11 @@
-// The Breakwater v0.2.0 — 3D storm-harbour block-placement puzzle.
+// The Breakwater v0.3.0 — 3D storm-harbour block-placement puzzle.
 // Three.js 0.160.0 pinned CDN import map, no build step. Pure sim in
 // physics.js; this file is scene, UI, input, surge animation, audio.
 import * as THREE from 'three';
 import {
   VERSION, LEVELS, W, H, key, createState, applyAction, stonesUsed,
   stonesLeft, stockLeft,
-} from './physics.js?v=0.2.0'; // cache-bust: Pages/CDN must not serve a stale sim
+} from './physics.js?v=0.3.0'; // cache-bust: Pages/CDN must not serve a stale sim
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -32,17 +32,19 @@ renderer.domElement.addEventListener('webglcontextrestored', () => { paused = fa
 
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0x46525a, 26, 62);
-{ // slate-grey dusk sky gradient with a pale storm-light band west
+function setSky(stops) { // dusk gradient with a pale storm-light band west
   const c = document.createElement('canvas'); c.width = 4; c.height = 256;
   const g = c.getContext('2d');
   const grad = g.createLinearGradient(0, 0, 0, 256);
-  grad.addColorStop(0, '#39434b'); grad.addColorStop(0.45, '#5b686e');
-  grad.addColorStop(0.72, '#8d9287'); grad.addColorStop(1, '#c2b490');
+  grad.addColorStop(0, stops[0]); grad.addColorStop(0.45, stops[1]);
+  grad.addColorStop(0.72, stops[2]); grad.addColorStop(1, stops[3]);
   g.fillStyle = grad; g.fillRect(0, 0, 4, 256);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
+  if (scene.background) scene.background.dispose();
   scene.background = tex;
 }
+setSky(['#39434b', '#5b686e', '#8d9287', '#c2b490']);
 const camera = new THREE.PerspectiveCamera(44, innerWidth / innerHeight, 0.1, 140);
 const CAM_PLAY = new THREE.Vector3(2.0, 9.2, 15.2);
 // Portrait pulls the camera back so the whole quay stays in frame.
@@ -52,7 +54,8 @@ const CAM_LOOK = new THREE.Vector3(-0.9, 0, -0.3);
 camera.position.copy(camPlayPos());
 camera.lookAt(CAM_LOOK);
 
-scene.add(new THREE.HemisphereLight(0x9fb4bc, 0x2c3a3a, 1.08));
+const hemi = new THREE.HemisphereLight(0x9fb4bc, 0x2c3a3a, 1.08);
+scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xe8d9b0, 2.1);
 sun.position.set(-14, 11, -7);
 sun.castShadow = true;
@@ -203,7 +206,8 @@ scene.add(houseGroup);
 const houseMeshes = new Map(); // key -> {group, windows:[], floodDisc}
 function buildHouse(x, y, i, backdrop = false) {
   const g = new THREE.Group();
-  const wallMat = [M.ochre, M.cream, M.brick, M.cream, M.ochre, M.brick, M.cream][i % 7];
+  const palette = DISTRICT_HOUSES[currentDistrict] || DISTRICT_HOUSES['The Old Quay'];
+  const wallMat = palette[i % palette.length];
   const hgt = backdrop ? 1.9 + dress() * 0.9 : 1.25 + (i % 3) * 0.22;
   const body = box(0.82, hgt, 0.86, wallMat, 0, hgt / 2, 0);
   g.add(body);
@@ -450,8 +454,8 @@ for (let i = 0; i < 3; i++) {
   boats.push({ group: boat, phase: i * 2.1 });
 }
 { // headland + distant cliffs, layered silhouettes in the murk
-  const cliffMat = new THREE.MeshStandardMaterial({ color: 0x5a686e, roughness: 1, flatShading: true });
-  const farMat = new THREE.MeshStandardMaterial({ color: 0x6d7a7c, roughness: 1, flatShading: true });
+  const cliffMat = scene.userData.cliffMat = new THREE.MeshStandardMaterial({ color: 0x5a686e, roughness: 1, flatShading: true });
+  const farMat = scene.userData.farMat = new THREE.MeshStandardMaterial({ color: 0x6d7a7c, roughness: 1, flatShading: true });
   for (let i = 0; i < 6; i++) {
     const c = new THREE.Mesh(new THREE.ConeGeometry(6 + dress() * 4, 3.2 + dress() * 2.2, 7), i % 2 ? cliffMat : farMat);
     c.scale.y = 0.52;
@@ -465,7 +469,7 @@ for (let i = 0; i < 3; i++) {
     scene.add(c);
   }
   // storm cloud banks
-  const cloudMat = new THREE.MeshStandardMaterial({ color: 0x424e55, roughness: 1, flatShading: true, transparent: true, opacity: 0.92 });
+  const cloudMat = scene.userData.cloudMat = new THREE.MeshStandardMaterial({ color: 0x424e55, roughness: 1, flatShading: true, transparent: true, opacity: 0.92 });
   for (let i = 0; i < 9; i++) {
     const cloud = new THREE.Mesh(new THREE.IcosahedronGeometry(2.6 + dress() * 2.4, 0), cloudMat);
     cloud.scale.y = 0.32;
@@ -584,6 +588,64 @@ const sfx = {
   bell: () => { tone(659, 1.6, 'sine', 0.3); tone(988, 1.2, 'sine', 0.16, null, 0.02); tone(1318, 0.9, 'sine', 0.08, null, 0.04); tone(523, 1.8, 'sine', 0.2, null, 0.35); },
 };
 
+
+// ---------- districts: palette / fog / prop shifts (M3) ----------
+// The Old Quay is slate dusk; Lighthouse Reach is colder and clearer
+// with the beam carrying further; The Storm Wall is darker, rain-
+// heavier, sea gone green-black. Same harbour, worsening weather.
+let currentDistrict = 'The Old Quay';
+const DISTRICT_HOUSES = {
+  'The Old Quay': null, // filled below once materials exist in scope order
+};
+const DISTRICT_LOOKS = {
+  'The Old Quay': {
+    sky: ['#39434b', '#5b686e', '#8d9287', '#c2b490'],
+    fog: 0x46525a, fogNear: 26, fogFar: 62, sea: 0x27665e,
+    sun: 0xe8d9b0, sunI: 2.1, hemiI: 1.08, rim: 0x57a89b, rimI: 26,
+    exposure: 1.12, rain: 0.34, beam: 0.055, boats: 3, gulls: 7,
+    cliff: 0x5a686e, far: 0x6d7a7c, cloud: 0x424e55,
+  },
+  'Lighthouse Reach': {
+    sky: ['#2e3a44', '#4d5f68', '#7e8b84', '#c9b98f'],
+    fog: 0x3d4c54, fogNear: 30, fogFar: 72, sea: 0x1f5c5e,
+    sun: 0xf0deb2, sunI: 2.3, hemiI: 1.0, rim: 0x4fae9d, rimI: 34,
+    exposure: 1.16, rain: 0.26, beam: 0.1, boats: 3, gulls: 7,
+    cliff: 0x4e5e66, far: 0x61737a, cloud: 0x38444c,
+  },
+  'The Storm Wall': {
+    sky: ['#232b31', '#3a464c', '#5f6a63', '#97896c'],
+    fog: 0x303c40, fogNear: 20, fogFar: 50, sea: 0x17463f,
+    sun: 0xd9c49a, sunI: 1.7, hemiI: 0.92, rim: 0x3f8a7c, rimI: 20,
+    exposure: 1.06, rain: 0.52, beam: 0.085, boats: 1, gulls: 3,
+    cliff: 0x424f55, far: 0x525f63, cloud: 0x2c363c,
+  },
+};
+DISTRICT_HOUSES['The Old Quay'] = [M.ochre, M.cream, M.brick, M.cream, M.ochre, M.brick, M.cream];
+DISTRICT_HOUSES['Lighthouse Reach'] = [M.cream, M.white, M.brick, M.cream, M.white, M.ochre, M.cream];
+DISTRICT_HOUSES['The Storm Wall'] = [M.brick, M.graniteDark, M.ochre, M.brick, M.graniteDark, M.cream, M.brick];
+function applyDistrict(name) {
+  const look = DISTRICT_LOOKS[name] || DISTRICT_LOOKS['The Old Quay'];
+  currentDistrict = name;
+  setSky(look.sky);
+  scene.fog.color.setHex(look.fog);
+  scene.fog.near = look.fogNear;
+  scene.fog.far = look.fogFar;
+  M.sea.color.setHex(look.sea);
+  sun.color.setHex(look.sun);
+  sun.intensity = look.sunI;
+  hemi.intensity = look.hemiI;
+  rim.color.setHex(look.rim);
+  rim.intensity = look.rimI;
+  renderer.toneMappingExposure = look.exposure;
+  rain.material.opacity = look.rain;
+  if (lighthouseBeam) lighthouseBeam.material.opacity = look.beam;
+  boats.forEach((b, i) => { b.group.visible = i < look.boats; });
+  gulls.forEach((g, i) => { g.group.visible = i < look.gulls; });
+  if (scene.userData.cliffMat) scene.userData.cliffMat.color.setHex(look.cliff);
+  if (scene.userData.farMat) scene.userData.farMat.color.setHex(look.far);
+  if (scene.userData.cloudMat) scene.userData.cloudMat.color.setHex(look.cloud);
+}
+
 // ---------- game state / screens ----------
 let mode = 'menu'; // menu | play | complete
 let paused = false;
@@ -687,6 +749,7 @@ function startLevel(id) {
   surgeAnim = null;
   mode = 'play';
   paused = false;
+  applyDistrict(level.district);
   buildLaneMarkers(level);
   buildHouses(level);
   buildReefs(level);
@@ -1106,6 +1169,7 @@ window.__breakwater = {
   animating: isAnimating,
   state: () => ({
     level: level.id,
+    district: level.district,
     mode,
     status: state.status,
     used: stonesUsed(state),
