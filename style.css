@@ -1,4 +1,4 @@
-/* The Breakwater v0.1.0 — weathered harbour-notice / tarred-timber
+/* The Breakwater v0.2.0 — weathered harbour-notice / tarred-timber
    UI kit with brass fittings, custom-authored for this game.
    Palette: slate-grey dusk, teal-green sea, granite, ochre/cream
    houses, brass, lighthouse red. Serif display type throughout. */
@@ -120,16 +120,27 @@ button:focus-visible { outline: 2px solid #e8c87a; outline-offset: 2px; }
   box-shadow: 0 0 0 1px #e8c87a, 0 4px 14px rgba(0,0,0,0.45);
 }
 .yard-btn.spent { opacity: 0.45; }
-.y-glyph { height: 22px; display: flex; align-items: center; justify-content: center; font-size: 20px; color: #e8c87a; }
+.y-glyph { height: 30px; display: flex; align-items: center; justify-content: center; font-size: 24px; color: #e8c87a; }
+/* Tray glyphs drawn as the stones themselves: granite block with a
+   lit top face, barnacle speckle and foam collar; wedge prism with
+   a brass throw stripe along its sloped face. */
 .glyph-straight {
-  width: 40px; height: 20px;
-  background: linear-gradient(160deg, #a8b0b5, #5d666c 70%);
-  clip-path: polygon(10% 0, 90% 0, 100% 100%, 0 100%);
+  width: 54px; height: 27px;
+  background:
+    radial-gradient(circle at 22% 68%, rgba(240,238,225,0.85) 0 2px, transparent 3px),
+    radial-gradient(circle at 70% 78%, rgba(240,238,225,0.7) 0 2px, transparent 3px),
+    linear-gradient(180deg, #c3cbce 0 34%, #8b959b 35% 62%, #59636a 63% 88%, #dfe8e2 89% 100%);
+  clip-path: polygon(8% 0, 92% 0, 100% 100%, 0 100%);
+  filter: drop-shadow(0 2px 2px rgba(0,0,0,0.5));
 }
 .glyph-deflector {
-  width: 34px; height: 24px;
-  background: linear-gradient(140deg, #b4bcc0, #667077 75%);
+  width: 46px; height: 30px;
+  background:
+    linear-gradient(63deg, transparent 52%, #e8c87a 53% 62%, transparent 63%),
+    radial-gradient(circle at 78% 82%, rgba(240,238,225,0.8) 0 2px, transparent 3px),
+    linear-gradient(140deg, #c9d1d4, #78838a 55%, #4d585f 88%, #dfe8e2 89% 100%);
   clip-path: polygon(0 100%, 100% 100%, 100% 0);
+  filter: drop-shadow(0 2px 2px rgba(0,0,0,0.5));
   transition: transform 0.18s ease;
 }
 .glyph-deflector.flip { transform: scaleY(-1); }
@@ -183,11 +194,15 @@ button:focus-visible { outline: 2px solid #e8c87a; outline-offset: 2px; }
   animation: panel-in 0.45s cubic-bezier(0.2, 1.4, 0.4, 1);
 }
 @keyframes panel-in { from { opacity: 0; transform: translateY(26px) scale(0.97); } to { opacity: 1; transform: none; } }
+.menu-panel { width: min(600px, 94vw); padding: 22px 32px 18px; }
+.menu-panel .lede { margin-bottom: 14px; }
+.menu-panel .primary { padding: 12px; }
+.menu-panel .menu-row { margin-bottom: 10px; }
 .eyebrow { font-variant: small-caps; letter-spacing: 0.22em; font-size: 13px; color: #c9b083; }
 h1 {
   font-size: clamp(46px, 7vw, 74px); line-height: 0.98; font-weight: bold;
   color: #f6ecd4; text-shadow: 0 3px 0 #6e551f, 0 8px 24px rgba(0,0,0,0.6);
-  margin: 8px 0 12px;
+  margin: 6px 0 8px;
 }
 h1 span { color: #e8c87a; }
 h2 { font-size: 32px; color: #f6ecd4; margin-bottom: 10px; font-variant: small-caps; }
@@ -210,14 +225,15 @@ h2 { font-size: 32px; color: #f6ecd4; margin-bottom: 10px; font-variant: small-c
   transition: transform 0.12s ease, border-color 0.12s ease;
 }
 .secondary:hover { transform: translateY(-2px); border-color: #e8c87a; }
-#level-cards { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+#level-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 12px; }
 .district-label {
+  grid-column: 1 / -1;
   text-align: left; font-variant: small-caps; letter-spacing: 0.14em;
   font-size: 12.5px; color: #c9b083; margin-top: 4px;
 }
 .level-card {
-  display: flex; align-items: center; gap: 12px; text-align: left;
-  padding: 10px 14px; border-radius: 5px;
+  display: flex; align-items: center; gap: 9px; text-align: left;
+  padding: 7px 14px; border-radius: 5px;
   color: #f2e8d5; border: 1.5px solid rgba(176,141,79,0.5);
   background: linear-gradient(90deg, rgba(46,111,106,0.28), rgba(0,0,0,0.22));
   transition: transform 0.12s ease, border-color 0.12s ease;
@@ -225,11 +241,11 @@ h2 { font-size: 32px; color: #f6ecd4; margin-bottom: 10px; font-variant: small-c
 .level-card:hover:not(:disabled) { transform: translateX(4px); border-color: #e8c87a; }
 .level-card:disabled { opacity: 0.45; cursor: not-allowed; }
 .level-card .lc-num {
-  font-size: 22px; font-weight: bold; color: #e8c87a; min-width: 30px; text-align: center;
-  border: 1.5px solid rgba(232,200,122,0.6); border-radius: 50%; width: 38px; height: 38px;
+  font-size: 19px; font-weight: bold; color: #e8c87a; min-width: 30px; text-align: center;
+  border: 1.5px solid rgba(232,200,122,0.6); border-radius: 50%; width: 32px; height: 32px;
   display: flex; align-items: center; justify-content: center;
 }
-.level-card .lc-name { flex: 1; font-size: 16.5px; }
+.level-card .lc-name { flex: 1; font-size: 15px; line-height: 1.25; }
 .level-card .lc-name small { display: block; font-size: 12.5px; color: #c9b083; font-style: italic; }
 .level-card .lc-rank { font-size: 24px; font-weight: bold; color: #b5e3a8; min-width: 28px; text-align: center; }
 .tally { font-size: 13.5px; font-style: italic; color: #c9b083; }

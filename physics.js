@@ -1,4 +1,4 @@
-// The Breakwater v0.1.0 — pure deterministic simulation.
+// The Breakwater v0.2.0 — pure deterministic simulation.
 // No DOM, no Three.js, no Math.random. Wave propagation, placement
 // rules, named free denials, win check, exact minimum-stone solver,
 // and the three depth systems (tide height, salvage economy, storm
@@ -13,7 +13,7 @@
 // A wave that enters a house cell floods that house. A wave that
 // leaves the grid, or loops back on itself, dissipates harmlessly.
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 export const W = 9;
 export const H = 7;
 
@@ -59,6 +59,44 @@ export const LEVELS = [
     stock: { straight: 2, deflector: 3 },
     par: 3, budget: 5,
     hint: 'Straight and wedge together, and mind the yard stock — two straights will not cover three open lanes.',
+  },
+  {
+    // Reef as building partner: the reef at (4,2) guards lane 2 and
+    // also catches a wave thrown down its column from lane 1 or up
+    // from lane 4 — one reef, three lanes answered.
+    id: 4, name: "The Reef's Shoulder", district: 'The Old Quay',
+    lanes: [1, 2, 4, 6],
+    houses: housesRow(),
+    reefs: [[4, 2], [4, 5], [6, 0]],
+    stock: { straight: 1, deflector: 3 },
+    par: 3, budget: 5,
+    hint: 'A reef can catch a turned wave as well as guard its own lane. Throw a wave down the reef\'s column and let the rock do the stopping.',
+  },
+  {
+    // Wedge chain, no straights at all: wedges stacked in one column
+    // with alternating throws catch each other's waves — the upper
+    // wedge throws south, the next throws that wave west and its own
+    // wave north back into the first, which sheds it west. The reef
+    // at (5,3) guards lane 3.
+    id: 5, name: 'Chain of Wedges', district: 'The Old Quay',
+    lanes: [0, 2, 3, 5],
+    houses: housesRow(),
+    reefs: [[5, 3], [2, 6], [7, 1]],
+    stock: { straight: 0, deflector: 4 },
+    par: 3, budget: 5,
+    hint: 'No straight blocks in the yard at all. Wedges in one column can catch the wave thrown from above — if each throws the right way. R flips the throw.',
+  },
+  {
+    // Old Quay climax: five lanes, one straight, par 4. The reef at
+    // (4,3) guards lane 3 and catches lane 4 thrown north; lanes 0/1
+    // chain through alternating wedges in the reef's column.
+    id: 6, name: "The Old Quay's Teeth", district: 'The Old Quay',
+    lanes: [0, 1, 3, 4, 6],
+    houses: housesRow(),
+    reefs: [[4, 3], [6, 5], [1, 2]],
+    stock: { straight: 1, deflector: 4 },
+    par: 4, budget: 6,
+    hint: 'Five lanes and one straight block. Let the reef and the wedges share the work — a column of stone can hold more than its own lane.',
   },
 ];
 

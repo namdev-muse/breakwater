@@ -24,13 +24,19 @@ sound the surge and keep every harbour house dry.
 - Keep every house dry within the stone budget. Par earns rank **S**;
   spare stones bank as salvage. **P** pauses, **M** mutes.
 
-## Harbours (v0.1.0)
+## Harbours (v0.2.0)
 
 1. **First Gale** — straight granite and a helpful reef (par 3).
 2. **The Deflector's Lesson** — one straight in the yard; wedges must
    do the work (par 3).
 3. **Harbourmaster's Rest** — straight and wedge together, mind the
    stock (par 3).
+4. **The Reef's Shoulder** — a reef catches turned waves as well as
+   guarding its own lane (par 3).
+5. **Chain of Wedges** — no straight blocks in the yard; wedges in
+   one column catch each other's waves (par 3).
+6. **The Old Quay's Teeth** — five lanes, one straight, reef and
+   wedge chain sharing the work (par 4).
 
 Pars are certified by an exact minimum-stone solver in the test suite,
 never by formula. Sealed for later harbours: tide height (high water

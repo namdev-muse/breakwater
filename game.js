@@ -1,4 +1,4 @@
-// The Breakwater v0.1.0 — 3D storm-harbour block-placement puzzle.
+// The Breakwater v0.2.0 — 3D storm-harbour block-placement puzzle.
 // Three.js 0.160.0 pinned CDN import map, no build step. Pure sim in
 // physics.js; this file is scene, UI, input, surge animation, audio.
 import * as THREE from 'three';
@@ -634,8 +634,8 @@ function refreshMenu() {
     btn.disabled = locked;
     const best = save.best[lv.id];
     btn.innerHTML = `<span class="lc-num">${lv.id}</span>` +
-      `<span class="lc-name">${locked ? '— harbour closed —' : lv.name}` +
-      `<small>${locked ? 'hold the previous harbour first' : `par ${lv.par} stones · budget ${lv.budget}`}</small></span>` +
+      `<span class="lc-name">${locked ? 'Harbour closed' : lv.name}` +
+      `<small>${locked ? 'hold the previous first' : `par ${lv.par} stones · budget ${lv.budget}`}</small></span>` +
       `<span class="lc-rank">${best ? best.rank : ''}</span>`;
     btn.addEventListener('click', () => { ensureAudio(); sfx.tick(); startLevel(lv.id); });
     wrap.appendChild(btn);
