@@ -1,0 +1,143 @@
+// The Breakwater v0.1.0 — smoke tests for the pure sim: wave rules,
+// named free denials, stock/budget, solver-certified pars, rank, and
+// the three sealed depth systems. Run: node tests/smoke.js
+import {
+  VERSION, LEVELS, createState, applyAction, simulate, simulateWave,
+  solve, applySolution, spendSalvage, stonesUsed, stonesLeft, key,
+} from '../physics.js';
+
+let passed = 0, failed = 0;
+const check = (name, cond, extra) => {
+  if (cond) { passed++; console.log('  PASS ' + name); }
+  else { failed++; console.error('  FAIL ' + name + (extra !== undefined ? ' — ' + extra : '')); }
+};
+
+check('version 0.1.0', VERSION === '0.1.0');
+check('three harbours', LEVELS.length === 3);
+for (const lv of LEVELS) {
+  check(`${lv.name}: budget is par+2`, lv.budget === lv.par + 2);
+  const line = solve(lv);
+  check(`${lv.name}: solver certifies par ${lv.par}`, line && line.length === lv.par,
+    line && line.length);
+  const st = createState(lv);
+  const r = applySolution(lv, st, line);
+  check(`${lv.name}: solver line wins at par, rank S`,
+    r.event === 'won' && st.status === 'won' && stonesUsed(st) === lv.par && st.rank === 'S');
+  check(`${lv.name}: unguarded surge floods`, simulate(lv, new Map()).dry === false);
+}
+
+const lv = LEVELS[0];
+{ // straight stops, reef stops, house floods
+  const p = new Map([[key(3, 1), { type: 'straight', dir: null, height: 1 }]]);
+  check('straight block stops wave', simulateWave(lv, p, [-1, 1], 'E').outcome === 'stopped');
+  check('reef stops wave (lane 3)', simulateWave(lv, new Map(), [-1, 3], 'E').outcome === 'stopped');
+  const flood = simulateWave(lv, new Map(), [-1, 1], 'E');
+  check('open lane floods house', flood.outcome === 'flooded' && flood.flooded === key(8, 1));
+}
+{ // deflector turns both ways, and mirror behaviour from the north
+  const pn = new Map([[key(3, 1), { type: 'deflector', dir: 'N', height: 1 }]]);
+  const wn = simulateWave(lv, pn, [-1, 1], 'E');
+  check('deflector N turns wave north off the grid',
+    wn.outcome === 'dissipated' && wn.path.some(([x, y]) => x === 3 && y === 0));
+  const ps = new Map([[key(3, 1), { type: 'deflector', dir: 'S', height: 1 }]]);
+  const ws = simulateWave(lv, ps, [-1, 1], 'E');
+  check('deflector S turns wave south off the grid',
+    ws.outcome === 'dissipated' && ws.path.some(([x, y]) => x === 3 && y === 6));
+  const loop = new Map([
+    [key(2, 1), { type: 'deflector', dir: 'S', height: 1 }],
+    [key(2, 4), { type: 'deflector', dir: 'N', height: 1 }],
+    [key(5, 4), { type: 'deflector', dir: 'S', height: 1 }],
+    [key(5, 1), { type: 'deflector', dir: 'N', height: 1 }],
+  ]);
+  check('deflector loop dissipates, never hangs',
+    ['looped', 'dissipated', 'stopped'].includes(simulateWave(lv, loop, [-1, 1], 'E').outcome));
+}
+{ // placement, denials are named and free
+  const st = createState(lv);
+  st.cursor = { x: 8, y: 1 };
+  const dHouse = applyAction(lv, st, 'place');
+  check('denial: house cell named', !dHouse.ok && /house/.test(dHouse.denial) && stonesUsed(st) === 0);
+  st.cursor = { x: 4, y: 3 };
+  const dReef = applyAction(lv, st, 'place');
+  check('denial: reef cell named', !dReef.ok && /reef/.test(dReef.denial));
+  check('denial: lifting reef named', /reef/.test(applyAction(lv, st, 'remove').denial));
+  st.cursor = { x: 3, y: 1 };
+  check('place straight ok', applyAction(lv, st, 'place').ok && stonesUsed(st) === 1);
+  const dOcc = applyAction(lv, st, 'place');
+  check('denial: occupied cell named, free', !dOcc.ok && /already stands/.test(dOcc.denial) && stonesUsed(st) === 1);
+  check('lift refunds the stone', applyAction(lv, st, 'remove').ok && stonesUsed(st) === 0);
+  check('denial: lift empty named', /nothing to lift/.test(applyAction(lv, st, 'remove').denial));
+  check('denial: unknown order named', /unknown/.test(applyAction(lv, st, 'dance').denial));
+  st.cursor = { x: 0, y: 0 };
+  check('denial: cursor edge named', /edge of the quay/.test(applyAction(lv, st, 'W').denial));
+}
+{ // cycle / rotate / stock / budget
+  const st = createState(LEVELS[1]); // one straight in the yard
+  st.cursor = { x: 2, y: 1 };
+  applyAction(LEVELS[1], st, 'place');
+  st.cursor = { x: 2, y: 3 };
+  const dStock = applyAction(LEVELS[1], st, 'place');
+  check('denial: straight stock exhausted named', !dStock.ok && /no straight blocks/.test(dStock.denial));
+  check('cycle selects deflector', applyAction(LEVELS[1], st, 'cycle').selected === 'deflector');
+  check('rotate flips throw to south', applyAction(LEVELS[1], st, 'rotate').dir === 'S');
+  check('place deflector ok', applyAction(LEVELS[1], st, 'place').ok);
+  check('rotate placed deflector in situ',
+    applyAction(LEVELS[1], st, 'rotate').event === 'rotate-placed' &&
+    st.placements.get(key(2, 3)).dir === 'N');
+  const st2 = createState(lv);
+  for (let i = 0; i < lv.budget; i++) {
+    st2.selected = i % 2 ? 'deflector' : 'straight';
+    applyAction(lv, st2, { type: 'placeAt', x: i, y: 2 });
+  }
+  const dBudget = applyAction(lv, st2, { type: 'placeAt', x: 6, y: 2 });
+  check('denial: out of stones named', !dBudget.ok && /out of stones/.test(dBudget.denial));
+}
+{ // surge rehearsal is repeatable; win locks the board; restage clears
+  const st = createState(lv);
+  const r1 = applyAction(lv, st, 'surge');
+  check('flooded surge keeps playing', r1.event === 'flooded' && st.status === 'playing');
+  applySolution(lv, st, solve(lv));
+  check('win after rearranging', st.status === 'won' && st.surges === 2);
+  check('denial: acting after win named', /already safe/.test(applyAction(lv, st, 'place').denial));
+  check('spare stones bank as salvage', st.salvage === stonesLeft(st) && st.salvage === 2);
+  const st3 = createState(lv);
+  applyAction(lv, st3, { type: 'placeAt', x: 1, y: 1 });
+  applyAction(lv, st3, 'restage');
+  check('restage clears the quay', stonesUsed(st3) === 0 && st3.status === 'playing');
+}
+{ // depth system (a): tide height — sealed, unit-tested
+  const single = new Map([[key(3, 1), { type: 'straight', dir: null, height: 1 }]]);
+  check('high tide overtops single-height block',
+    simulateWave(lv, single, [-1, 1], 'E', { tide: 'high' }).outcome === 'flooded');
+  const reinforced = new Map([[key(3, 1), { type: 'straight', dir: null, height: 2 }]]);
+  check('reinforced block holds at high tide',
+    simulateWave(lv, reinforced, [-1, 1], 'E', { tide: 'high' }).outcome === 'stopped');
+  const wedge = new Map([[key(3, 1), { type: 'deflector', dir: 'N', height: 1 }]]);
+  check('deflector sheds high tide sideways',
+    simulateWave(lv, wedge, [-1, 1], 'E', { tide: 'high' }).outcome === 'dissipated');
+}
+{ // depth system (b): salvage economy — sealed, unit-tested
+  const st = createState(lv);
+  st.salvage = 5;
+  applyAction(lv, st, { type: 'placeAt', x: 3, y: 1 });
+  check('reinforce spends 2 salvage',
+    spendSalvage(lv, st, 'reinforce', key(3, 1)).ok &&
+    st.placements.get(key(3, 1)).height === 2 && st.salvage === 3);
+  check('extra stone spends 3 salvage, budget +1',
+    spendSalvage(lv, st, 'extra-stone').ok && st.budget === lv.budget + 1 && st.salvage === 0);
+  check('denial: salvage overspend named', /not enough salvage/.test(spendSalvage(lv, st, 'extra-stone').denial));
+}
+{ // depth system (c): storm schedule — second surge from the north
+  const stormLv = { ...lv, storm: { northLanes: [8] } };
+  const dry = simulate(stormLv, new Map(solve(lv).map((s) =>
+    [key(s.x, s.y), { type: s.block, dir: s.dir, height: 1 }])));
+  check('north surge floods down the house column if unguarded',
+    dry.dry === false && dry.waves.some((w) => w.from === 'N' && w.flooded));
+  const guarded = simulate(lv, new Map(), { storm: true, northLanes: [3] });
+  check('north surge runs only when bound',
+    guarded.waves.some((w) => w.from === 'N') &&
+    simulate(lv, new Map()).waves.every((w) => w.from === 'W'));
+}
+
+console.log(`smoke: ${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);

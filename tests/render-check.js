@@ -1,0 +1,109 @@
+// The Breakwater v0.1.0 — headless render check: menu over the live
+// storm-harbour scene, denial names itself, a straight-block line wins
+// Harbour 1 through public keyboard inputs, an empty-quay surge floods
+// Harbour 2, sealed chips answer by name, pause/settings/how screens,
+// size-sweep screenshots, no console errors.
+// Run: node tests/render-check.js
+import { launchGame, makeChecker } from './browser-harness.js';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const SHOTS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../docs/screenshots');
+const { check, summary } = makeChecker('render-check');
+const game = await launchGame({ width: 1280, height: 720 });
+const { page } = game;
+const waitIdle = () => page.waitForFunction(
+  () => window.__breakwater && !window.__breakwater.animating(), null, { timeout: 20000 });
+const jsClick = (sel) => page.evaluate((q) => document.querySelector(q).click(), sel);
+const state = () => page.evaluate(() => window.__breakwater.state());
+const keys = async (...ks) => { for (const k of ks) { await page.keyboard.press(k); await page.waitForTimeout(90); } };
+
+try {
+  await game.goto();
+  check('menu renders', await page.locator('#screen-menu.open').count() === 1);
+  check('title is The Breakwater',
+    (await page.locator('#screen-menu h1').innerText()).includes('Breakwater'));
+  check('hook reports v0.1.0', await page.evaluate(() => window.__breakwater.version) === '0.1.0');
+  check('three harbour cards', await page.locator('.level-card').count() === 3);
+  check('canvas present', await page.locator('#canvas-wrap canvas').count() === 1);
+  await page.waitForTimeout(700);
+  await game.shot(path.join(SHOTS, 'menu-1280x720.png'));
+
+  await jsClick('#btn-how');
+  check('how screen opens', await page.locator('#screen-how.open').count() === 1);
+  await jsClick('#btn-how-back');
+  await jsClick('#btn-settings');
+  check('settings screen opens', await page.locator('#screen-settings.open').count() === 1);
+  check('accessibility toggles present',
+    await page.locator('#set-shake').count() === 1 && await page.locator('#set-flash').count() === 1);
+  await jsClick('#btn-settings-back');
+
+  // Harbour 1 via deep link: denial first, then the taught line.
+  await game.goto('?level=1&unlock=1');
+  check('deep link starts harbour 1', (await state()).level === 1 && (await state()).mode === 'play');
+  check('HUD + yard visible', await page.locator('#yard:not(.hidden)').count() === 1);
+  await keys('ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowRight'); // cursor to house (8,3)
+  await keys('Space');
+  check('house denial names itself',
+    (await page.locator('#toast-text').innerText()).includes('house'));
+  check('denial spent no stone', (await state()).used === 0);
+  await keys('ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft'); // back to (3,3)
+  await keys('ArrowUp', 'ArrowUp', 'Space'); // straight at (3,1)
+  await keys('ArrowDown', 'ArrowDown', 'ArrowDown', 'Space'); // straight at (3,4)
+  await keys('ArrowDown', 'Space'); // straight at (3,5)
+  check('three straights laid', (await state()).used === 3);
+  await page.waitForTimeout(500);
+  await game.shot(path.join(SHOTS, 'gameplay-1280x720.png'));
+  await keys('KeyG');
+  await page.waitForTimeout(480);
+  await game.shot(path.join(SHOTS, 'surge-1280x720.png'));
+  await waitIdle();
+  await page.waitForSelector('#screen-complete.open', { timeout: 5000 });
+  check('harbour 1 won at par, rank S',
+    (await state()).status === 'won' && (await page.locator('#complete-rank').innerText()) === 'S');
+  await game.shot(path.join(SHOTS, 'complete-1280x720.png'));
+
+  // Harbour 2: sealed chip, empty-quay surge floods, pause round-trip.
+  await jsClick('#btn-next');
+  check('next harbour starts', (await state()).level === 2);
+  await jsClick('#chip-tide');
+  check('sealed tide chip answers by name',
+    (await page.locator('#toast-text').innerText()).includes('Sealed'));
+  await keys('KeyG');
+  await waitIdle();
+  const flooded = (await state()).flooded;
+  check('empty quay floods houses, still playing',
+    flooded && flooded.length > 0 && (await state()).status === 'playing');
+  await page.waitForTimeout(400);
+  await game.shot(path.join(SHOTS, 'flooded-1280x720.png'));
+  await keys('KeyP');
+  check('pause opens', await page.locator('#screen-pause.open').count() === 1);
+  await jsClick('#btn-resume');
+  check('pause resumes', await page.locator('#screen-pause.open').count() === 0);
+
+  // Harbour 3 screenshot (combined stock) via deep link.
+  await game.goto('?level=3&unlock=1');
+  await keys('ArrowUp', 'ArrowUp', 'Space', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'Space');
+  await keys('KeyQ', 'ArrowDown', 'Space'); // wedge at (3,5)
+  check('harbour 3 mixed line laid', (await state()).used === 3);
+  await page.waitForTimeout(500);
+  await game.shot(path.join(SHOTS, 'harbour3-1280x720.png'));
+
+  // Size sweep: ultrawide + portrait, menu and gameplay.
+  await page.setViewportSize({ width: 2560, height: 1080 });
+  await game.goto('?level=1&unlock=1');
+  await page.waitForTimeout(700);
+  await game.shot(path.join(SHOTS, 'gameplay-2560x1080.png'));
+  await page.setViewportSize({ width: 1080, height: 2340 });
+  await game.goto();
+  await page.waitForTimeout(700);
+  await game.shot(path.join(SHOTS, 'menu-1080x2340.png'));
+  await game.goto('?level=1&unlock=1');
+  await page.waitForTimeout(700);
+  await game.shot(path.join(SHOTS, 'gameplay-1080x2340.png'));
+
+  check('no console errors', game.errors.length === 0, game.errors.join(' | '));
+} finally {
+  await game.close();
+}
+process.exit(summary() ? 1 : 0);
