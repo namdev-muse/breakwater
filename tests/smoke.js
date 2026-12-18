@@ -1,4 +1,4 @@
-// The Breakwater v0.5.0 — smoke tests for the pure sim: wave rules,
+// The Breakwater v1.0.0 — smoke tests for the pure sim: wave rules,
 // named free denials, stock/budget, solver-certified pars, rank, and
 // the three bound depth systems. Run: node tests/smoke.js
 import {
@@ -12,7 +12,7 @@ const check = (name, cond, extra) => {
   else { failed++; console.error('  FAIL ' + name + (extra !== undefined ? ' — ' + extra : '')); }
 };
 
-check('version 0.5.0', VERSION === '0.5.0');
+check('version 1.0.0', VERSION === '1.0.0');
 check('twelve harbours', LEVELS.length === 12);
 for (const lv of LEVELS) {
   check(`${lv.name}: budget is par+2`, lv.budget === lv.par + 2);

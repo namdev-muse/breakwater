@@ -1,4 +1,4 @@
-// The Breakwater v0.5.0 — bot gates: random-action (0/500 seeded per
+// The Breakwater v1.0.0 — bot gates: random-action (0/500 seeded per
 // harbour), no-input, all-straight-only and single-column wall spam
 // must fail; the solver line must win at par. Anti-slop proof that
 // one-strategy play never clears.

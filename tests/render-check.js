@@ -1,4 +1,4 @@
-// The Breakwater v0.5.0 — headless render check: menu over the live
+// The Breakwater v1.0.0 — headless render check: menu over the live
 // storm-harbour scene, denial names itself, a straight-block line wins
 // Harbour 1 through public keyboard inputs, an empty-quay surge floods
 // Harbour 2, sealed chips answer by name, pause/settings/how screens,
@@ -23,7 +23,7 @@ try {
   check('menu renders', await page.locator('#screen-menu.open').count() === 1);
   check('title is The Breakwater',
     (await page.locator('#screen-menu h1').innerText()).includes('Breakwater'));
-  check('hook reports v0.5.0', await page.evaluate(() => window.__breakwater.version) === '0.5.0');
+  check('hook reports v1.0.0', await page.evaluate(() => window.__breakwater.version) === '1.0.0');
   check('twelve harbour cards', await page.locator('.level-card').count() === 12);
   check('three district headings', await page.locator('.district-label').count() === 3);
   check('canvas present', await page.locator('#canvas-wrap canvas').count() === 1);
