@@ -1,5 +1,31 @@
 # The Breakwater — devlog
 
+## v0.4.0 — The systems bind (M4 depth)
+
+- **Tide height live**: Lighthouse Reach (H7–H9) and H12 run at high
+  tide — single-height straights are overtopped, wedges shed high
+  water sideways, reinforced (height 2, brass tide band) straights
+  hold. Sea level rises against the quay, crests swell, the notice
+  chip warns HIGH. The old H7 backstop line now floods (asserted);
+  at low tide it was dry — the tide is the binder.
+- **Salvage economy spendable**: spare stones bank once per harbour
+  (no replay farming); F reinforces a straight (2), V buys an extra
+  stone of the selected kind (3, +1 budget/stock). Spends are
+  attempt-local — restaging or lifting a reinforced block refunds —
+  and only a win settles the ledger. Named denials throughout.
+- **Storm schedule live**: The Storm Wall district rolls a second
+  surge down telegraphed north columns (H10 ×1, H11/H12 ×3) with
+  quay strips, north-edge chevrons and buoys. A south-throw wedge
+  topping a marked column turns the north water east; north-first
+  walls shed it west. The old south-first H11 wall now floods from
+  the north (asserted).
+- Re-parred H7–H12 under the bound systems (pars unchanged 4/5/6/
+  4/5/6, solver-certified no-salvage lines). Yard stock adjusted so
+  the wedge line is always available and the straight is a real
+  salvage decision. Bots: random 0/500 with reinforce/extra-stone in
+  the action set; ignore-the-systems and salvage-rich straight-spam
+  bots flood.
+
 ## v0.3.0 — Twelve harbours, three districts (M3)
 
 Harbours 7–12 complete the twelve, across Lighthouse Reach (colder,
