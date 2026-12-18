@@ -1,6 +1,6 @@
-// The Breakwater v0.3.0 — smoke tests for the pure sim: wave rules,
+// The Breakwater v0.4.0 — smoke tests for the pure sim: wave rules,
 // named free denials, stock/budget, solver-certified pars, rank, and
-// the three sealed depth systems. Run: node tests/smoke.js
+// the three bound depth systems. Run: node tests/smoke.js
 import {
   VERSION, LEVELS, createState, applyAction, simulate, simulateWave,
   solve, applySolution, spendSalvage, stonesUsed, stonesLeft, key,
@@ -12,7 +12,7 @@ const check = (name, cond, extra) => {
   else { failed++; console.error('  FAIL ' + name + (extra !== undefined ? ' — ' + extra : '')); }
 };
 
-check('version 0.3.0', VERSION === '0.3.0');
+check('version 0.4.0', VERSION === '0.4.0');
 check('twelve harbours', LEVELS.length === 12);
 for (const lv of LEVELS) {
   check(`${lv.name}: budget is par+2`, lv.budget === lv.par + 2);
@@ -123,8 +123,9 @@ const lv = LEVELS[0];
   check('reinforce spends 2 salvage',
     spendSalvage(lv, st, 'reinforce', key(3, 1)).ok &&
     st.placements.get(key(3, 1)).height === 2 && st.salvage === 3);
-  check('extra stone spends 3 salvage, budget +1',
-    spendSalvage(lv, st, 'extra-stone').ok && st.budget === lv.budget + 1 && st.salvage === 0);
+  check('extra stone spends 3 salvage, budget +1, selected stock +1',
+    spendSalvage(lv, st, 'extra-stone').ok && st.budget === lv.budget + 1 &&
+    st.stock.straight === lv.stock.straight + 1 && st.salvage === 0);
   check('denial: salvage overspend named', /not enough salvage/.test(spendSalvage(lv, st, 'extra-stone').denial));
 }
 { // depth system (c): storm schedule — second surge from the north
@@ -137,6 +138,8 @@ const lv = LEVELS[0];
   check('north surge runs only when bound',
     guarded.waves.some((w) => w.from === 'N') &&
     simulate(lv, new Map()).waves.every((w) => w.from === 'W'));
+  check('storm can be unbound for comparison (opts.storm=false)',
+    simulate(LEVELS[11], new Map(), { storm: false }).waves.every((w) => w.from === 'W'));
 }
 
 { // M2 intended lines: reef partner (H4), alternating wedge chain
@@ -161,16 +164,16 @@ const lv = LEVELS[0];
   check('H6 is the par-4 climax', LEVELS[5].par === 4 && LEVELS[5].lanes.length === 5);
 }
 
-{ // M3 intended lines: backstop pairs (H7), edge throw + reef guard
-  // (H8), six-lane climax (H9), long throw (H10), bell wall (H11),
-  // all seven lanes (H12); three districts of six/three/three.
+{ // M4 bound-system intended lines: high-tide wedge pairs (H7/H8),
+  // six wedges (H9), straight tops the north column (H10), north-
+  // first bell wall (H11), tide+storm alternating wall (H12).
   const lines = {
-    7: [[3, 0, 'deflector', 'S'], [3, 2, 'straight', null], [3, 4, 'deflector', 'S'], [3, 6, 'straight', null]],
-    8: [[4, 0, 'deflector', 'S'], [4, 1, 'deflector', 'N'], [4, 4, 'deflector', 'S'], [4, 5, 'deflector', 'N'], [4, 6, 'deflector', 'S']],
-    9: [[4, 0, 'deflector', 'S'], [4, 1, 'deflector', 'N'], [4, 2, 'deflector', 'S'], [4, 4, 'deflector', 'S'], [4, 5, 'deflector', 'N'], [4, 6, 'straight', null]],
-    10: [[4, 0, 'deflector', 'S'], [4, 2, 'deflector', 'N'], [4, 5, 'deflector', 'S'], [4, 6, 'straight', null]],
-    11: [[4, 1, 'deflector', 'S'], [4, 2, 'deflector', 'N'], [4, 3, 'deflector', 'S'], [4, 4, 'deflector', 'N'], [4, 5, 'deflector', 'S']],
-    12: [[5, 0, 'deflector', 'S'], [5, 1, 'deflector', 'N'], [5, 2, 'deflector', 'S'], [5, 4, 'deflector', 'S'], [5, 5, 'deflector', 'N'], [5, 6, 'straight', null]],
+    7: [[3, 0, 'deflector', 'N'], [3, 2, 'deflector', 'S'], [3, 4, 'deflector', 'N'], [3, 6, 'deflector', 'S']],
+    8: [[4, 0, 'deflector', 'N'], [4, 1, 'deflector', 'S'], [4, 4, 'deflector', 'N'], [4, 5, 'deflector', 'S'], [4, 6, 'deflector', 'N']],
+    9: [[3, 0, 'deflector', 'N'], [3, 1, 'deflector', 'S'], [3, 2, 'deflector', 'N'], [3, 4, 'deflector', 'S'], [3, 5, 'deflector', 'N'], [3, 6, 'deflector', 'S']],
+    10: [[4, 0, 'straight', null], [4, 2, 'deflector', 'N'], [4, 5, 'deflector', 'S'], [4, 6, 'deflector', 'N']],
+    11: [[4, 1, 'deflector', 'N'], [4, 2, 'deflector', 'S'], [4, 3, 'deflector', 'N'], [4, 4, 'deflector', 'S'], [4, 5, 'deflector', 'N']],
+    12: [[4, 0, 'deflector', 'N'], [4, 1, 'deflector', 'S'], [4, 2, 'deflector', 'N'], [4, 4, 'deflector', 'S'], [4, 5, 'deflector', 'N'], [4, 6, 'deflector', 'S']],
   };
   for (const lv of LEVELS.slice(6)) {
     const p = new Map(lines[lv.id].map(([x, y, type, dir]) =>
@@ -185,12 +188,70 @@ const lv = LEVELS[0];
     LEVELS.filter((l) => l.district === 'The Old Quay').length === 6 &&
     LEVELS.filter((l) => l.district === 'Lighthouse Reach').length === 3 &&
     LEVELS.filter((l) => l.district === 'The Storm Wall').length === 3);
-  const h7 = simulate(LEVELS[6], new Map(lines[7].map(([x, y, type, dir]) =>
-    [key(x, y), { type, dir, height: 1 }])));
-  check('H7 backstop: straight stops the throw and guards its lane',
-    h7.waves.filter((w) => w.stoppedAt === key(3, 2)).length === 2);
-  check('H8/H11 yards lend no straights',
-    LEVELS[7].stock.straight === 0 && LEVELS[10].stock.straight === 0);
+  check('H11 yard lends no straights', LEVELS[10].stock.straight === 0);
+  // --- M4 binding proof: the pre-M4 lines now flood ---
+  const oldH7 = new Map([[3, 0, 'deflector', 'S'], [3, 2, 'straight', null],
+    [3, 4, 'deflector', 'S'], [3, 6, 'straight', null]]
+    .map(([x, y, type, dir]) => [key(x, y), { type, dir, height: 1 }]));
+  check('M4 tide: old H7 backstop line floods at high tide',
+    simulate(LEVELS[6], oldH7).dry === false);
+  check('M4 tide: same line was dry at low tide (tide is the binder)',
+    simulate(LEVELS[6], oldH7, { tide: 'low' }).dry === true);
+  const oldH11 = new Map([[4, 1, 'deflector', 'S'], [4, 2, 'deflector', 'N'],
+    [4, 3, 'deflector', 'S'], [4, 4, 'deflector', 'N'], [4, 5, 'deflector', 'S']]
+    .map(([x, y, type, dir]) => [key(x, y), { type, dir, height: 1 }]));
+  check('M4 storm: old H11 south-first wall floods from the north',
+    simulate(LEVELS[10], oldH11).dry === false &&
+    simulate(LEVELS[10], oldH11).waves.some((w) => w.from === 'N' && w.flooded));
+  check('M4 storm: same wall was dry without the north surge',
+    simulate(LEVELS[10], oldH11, { storm: false }).dry === true);
+  check('M4 districts bind systems: H7-9 high tide, H10-11 storm, H12 both',
+    LEVELS.slice(6, 9).every((l) => l.tide === 'high') &&
+    LEVELS.slice(9, 11).every((l) => l.storm && !l.tide) &&
+    LEVELS[11].tide === 'high' && LEVELS[11].storm.northLanes.length === 3);
+  check('M4 solver par lines use no straights at high tide',
+    [6, 7, 8, 11].every((i) => solve(LEVELS[i]).every((a) => a.block === 'deflector')));
+  { // salvage alternative: reinforced straights hold H7 (spend 4)
+    const st = createState(LEVELS[6]);
+    st.salvage = 4;
+    const line = [[3, 0, 'deflector', 'S'], [3, 2, 'straight', null],
+      [3, 4, 'deflector', 'S'], [3, 6, 'straight', null]];
+    // yard lends one straight; buy the second kind via extra stone is
+    // 3 more — instead assert one reinforced backstop + wedges dry:
+    st.stock.straight = 2;
+    for (const [x, y, type, dir] of line) {
+      st.selected = type; if (dir) st.deflDir = dir;
+      applyAction(LEVELS[6], st, { type: 'placeAt', x, y });
+    }
+    st.cursor = { x: 3, y: 2 };
+    check('M4 reinforce via public action', applyAction(LEVELS[6], st, 'reinforce').ok);
+    st.cursor = { x: 3, y: 6 };
+    applyAction(LEVELS[6], st, 'reinforce');
+    check('M4 reinforced backstops hold at high tide, salvage spent',
+      applyAction(LEVELS[6], st, 'surge').event === 'won' && st.salvage === 2);
+  }
+  { // salvage refunds + denials + bank-once
+    const st = createState(LEVELS[6]);
+    st.salvage = 5;
+    applyAction(LEVELS[6], st, { type: 'placeAt', x: 3, y: 0 }); // straight
+    st.cursor = { x: 3, y: 0 };
+    applyAction(LEVELS[6], st, 'reinforce');
+    check('M4 lift refunds reinforcement', applyAction(LEVELS[6], st, 'remove').ok && st.salvage === 5);
+    st.selected = 'deflector'; st.deflDir = 'N';
+    applyAction(LEVELS[6], st, { type: 'placeAt', x: 3, y: 0 });
+    st.cursor = { x: 3, y: 0 };
+    check('M4 denial: reinforcing a wedge named',
+      /shed the tide/.test(applyAction(LEVELS[6], st, 'reinforce').denial));
+    check('M4 extra stone buys selected kind',
+      applyAction(LEVELS[6], st, 'extra-stone').ok && st.stock.deflector === LEVELS[6].stock.deflector + 1);
+    applyAction(LEVELS[6], st, 'restage');
+    check('M4 restage refunds attempt spends', st.salvage === 5 && st.budget === LEVELS[6].budget);
+    const st2 = createState(lv);
+    st2.bankSalvage = false;
+    const r = applySolution(lv, st2, solve(lv));
+    check('M4 bank-once: already-banked harbour banks nothing',
+      r.event === 'won' && st2.bankedNow === 0 && st2.salvage === 0);
+  }
   check('H12 rolls all seven lanes at par 6',
     LEVELS[11].lanes.length === 7 && LEVELS[11].par === 6);
   check('H9 is the par-6 Lighthouse climax', LEVELS[8].par === 6);

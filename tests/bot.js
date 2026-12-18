@@ -1,4 +1,4 @@
-// The Breakwater v0.3.0 — bot gates: random-action (0/500 seeded per
+// The Breakwater v0.4.0 — bot gates: random-action (0/500 seeded per
 // harbour), no-input, all-straight-only and single-column wall spam
 // must fail; the solver line must win at par. Anti-slop proof that
 // one-strategy play never clears.
@@ -10,7 +10,7 @@ const check = (name, cond, extra) => {
   else { failed++; console.error('  FAIL ' + name + (extra !== undefined ? ' — ' + extra : '')); }
 };
 
-const ACTS = ['N', 'E', 'S', 'W', 'place', 'cycle', 'rotate', 'remove', 'surge'];
+const ACTS = ['N', 'E', 'S', 'W', 'place', 'cycle', 'rotate', 'remove', 'surge', 'reinforce', 'extra-stone'];
 for (const lv of LEVELS) {
   // Random-action bot gets the same input count a decent player needs:
   // 4 inputs per budgeted stone (travel, choose, place, surge).
@@ -68,5 +68,21 @@ for (const lv of LEVELS) {
   }
 }
 
+{ // ignore-the-systems bot: pre-M4 lines must flood under tide/storm
+  const { simulate, key } = await import('../physics.js');
+  const oldH7 = new Map([[3,0,'deflector','S'],[3,2,'straight',null],[3,4,'deflector','S'],[3,6,'straight',null]]
+    .map(([x,y,type,dir]) => [key(x,y), { type, dir, height: 1 }]));
+  check('ignore-tide bot floods H7', simulate(LEVELS[6], oldH7).dry === false);
+  const oldH12 = new Map([[5,0,'deflector','S'],[5,1,'deflector','N'],[5,2,'deflector','S'],[5,4,'deflector','S'],[5,5,'deflector','N'],[5,6,'straight',null]]
+    .map(([x,y,type,dir]) => [key(x,y), { type, dir, height: 1 }]));
+  check('ignore-tide+storm bot floods H12', simulate(LEVELS[11], oldH12).dry === false);
+  // salvage-rich straight spam still fails high tide (one reinforce max value)
+  const st = createState(LEVELS[11]);
+  st.salvage = 9; st.selected = 'straight';
+  applyAction(LEVELS[11], st, 'extra-stone');
+  for (const row of [0,1,2,4,5,6]) applyAction(LEVELS[11], st, { type: 'placeAt', x: 4, y: row });
+  check('salvage-rich straight spam floods H12',
+    applyAction(LEVELS[11], st, 'surge').event === 'flooded');
+}
 console.log(`bot: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
