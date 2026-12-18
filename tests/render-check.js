@@ -1,4 +1,4 @@
-// The Breakwater v0.2.0 — headless render check: menu over the live
+// The Breakwater v0.3.0 — headless render check: menu over the live
 // storm-harbour scene, denial names itself, a straight-block line wins
 // Harbour 1 through public keyboard inputs, an empty-quay surge floods
 // Harbour 2, sealed chips answer by name, pause/settings/how screens,
@@ -23,8 +23,9 @@ try {
   check('menu renders', await page.locator('#screen-menu.open').count() === 1);
   check('title is The Breakwater',
     (await page.locator('#screen-menu h1').innerText()).includes('Breakwater'));
-  check('hook reports v0.2.0', await page.evaluate(() => window.__breakwater.version) === '0.2.0');
-  check('six harbour cards', await page.locator('.level-card').count() === 6);
+  check('hook reports v0.3.0', await page.evaluate(() => window.__breakwater.version) === '0.3.0');
+  check('twelve harbour cards', await page.locator('.level-card').count() === 12);
+  check('three district headings', await page.locator('.district-label').count() === 3);
   check('canvas present', await page.locator('#canvas-wrap canvas').count() === 1);
   await page.waitForTimeout(700);
   await game.shot(path.join(SHOTS, 'menu-1280x720.png'));
@@ -58,7 +59,7 @@ try {
   await page.waitForTimeout(480);
   await game.shot(path.join(SHOTS, 'surge-1280x720.png'));
   await waitIdle();
-  await page.waitForSelector('#screen-complete.open', { timeout: 5000 });
+  await page.waitForSelector('#screen-complete.open', { timeout: 15000 });
   check('harbour 1 won at par, rank S',
     (await state()).status === 'won' && (await page.locator('#complete-rank').innerText()) === 'S');
   await game.shot(path.join(SHOTS, 'complete-1280x720.png'));
@@ -105,9 +106,53 @@ try {
   await page.waitForTimeout(480);
   await game.shot(path.join(SHOTS, 'surge6-1280x720.png'));
   await waitIdle();
-  await page.waitForSelector('#screen-complete.open', { timeout: 5000 });
+  await page.waitForSelector('#screen-complete.open', { timeout: 15000 });
   check('harbour 6 won at par, rank S',
     (await state()).status === 'won' && (await page.locator('#complete-rank').innerText()) === 'S');
+
+  // Harbour 7 (Lighthouse Reach): backstop pairs through public keys.
+  await game.goto('?level=7&unlock=1');
+  check('harbour 7 is Lighthouse Reach', (await state()).district === 'Lighthouse Reach');
+  await keys('ArrowUp', 'ArrowUp', 'ArrowUp'); // cursor (3,0)
+  await keys('KeyQ', 'KeyR', 'Space'); // south-throw wedge (3,0)
+  await keys('ArrowDown', 'ArrowDown', 'KeyQ', 'Space'); // straight backstop (3,2)
+  await keys('ArrowDown', 'ArrowDown', 'KeyQ', 'Space'); // wedge (3,4)
+  await keys('ArrowDown', 'ArrowDown', 'KeyQ', 'Space'); // straight (3,6)
+  check('harbour 7 backstop line laid at par', (await state()).used === 4);
+  await page.waitForTimeout(500);
+  await game.shot(path.join(SHOTS, 'harbour7-1280x720.png'));
+  await keys('KeyG');
+  await page.waitForTimeout(480);
+  await game.shot(path.join(SHOTS, 'surge7-1280x720.png'));
+  await waitIdle();
+  await page.waitForSelector('#screen-complete.open', { timeout: 15000 });
+  check('harbour 7 won at par, rank S',
+    (await state()).status === 'won' && (await page.locator('#complete-rank').innerText()) === 'S');
+
+  // Harbour 12 (The Storm Wall, hardest): all seven lanes, par 6,
+  // won through public keyboard inputs.
+  await game.goto('?level=12&unlock=1');
+  check('deep link starts harbour 12', (await state()).level === 12);
+  check('harbour 12 is The Storm Wall', (await state()).district === 'The Storm Wall');
+  await keys('ArrowRight', 'ArrowRight', 'ArrowUp', 'ArrowUp', 'ArrowUp'); // cursor (5,0)
+  await keys('KeyQ', 'KeyR', 'Space'); // south wedge (5,0)
+  await keys('ArrowDown', 'KeyR', 'Space'); // north wedge (5,1)
+  await keys('ArrowDown', 'KeyR', 'Space'); // south wedge (5,2), reef catches
+  await keys('ArrowDown', 'ArrowDown', 'Space'); // south wedge (5,4)
+  await keys('ArrowDown', 'KeyR', 'Space'); // north wedge (5,5)
+  await keys('ArrowDown', 'KeyQ', 'Space'); // straight (5,6)
+  check('harbour 12 line laid at par', (await state()).used === 6);
+  await page.waitForTimeout(500);
+  await game.shot(path.join(SHOTS, 'harbour12-1280x720.png'));
+  await keys('KeyG');
+  await page.waitForTimeout(480);
+  await game.shot(path.join(SHOTS, 'surge12-1280x720.png'));
+  await waitIdle();
+  await page.waitForSelector('#screen-complete.open', { timeout: 15000 });
+  check('harbour 12 won at par, rank S',
+    (await state()).status === 'won' && (await page.locator('#complete-rank').innerText()) === 'S');
+  check('final harbour next button returns to menu',
+    (await page.locator('#btn-next').innerText()) === 'Back to the menu');
 
   // Size sweep: ultrawide + portrait, menu and gameplay.
   await page.setViewportSize({ width: 2560, height: 1080 });

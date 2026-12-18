@@ -1,4 +1,4 @@
-// The Breakwater v0.2.0 — smoke tests for the pure sim: wave rules,
+// The Breakwater v0.3.0 — smoke tests for the pure sim: wave rules,
 // named free denials, stock/budget, solver-certified pars, rank, and
 // the three sealed depth systems. Run: node tests/smoke.js
 import {
@@ -12,8 +12,8 @@ const check = (name, cond, extra) => {
   else { failed++; console.error('  FAIL ' + name + (extra !== undefined ? ' — ' + extra : '')); }
 };
 
-check('version 0.2.0', VERSION === '0.2.0');
-check('six harbours', LEVELS.length === 6);
+check('version 0.3.0', VERSION === '0.3.0');
+check('twelve harbours', LEVELS.length === 12);
 for (const lv of LEVELS) {
   check(`${lv.name}: budget is par+2`, lv.budget === lv.par + 2);
   const line = solve(lv);
@@ -146,7 +146,7 @@ const lv = LEVELS[0];
     5: [[3, 0, 'deflector', 'S'], [3, 2, 'deflector', 'N'], [3, 5, 'deflector', 'S']],
     6: [[4, 0, 'deflector', 'S'], [4, 1, 'deflector', 'N'], [4, 4, 'deflector', 'N'], [4, 6, 'straight', null]],
   };
-  for (const lv of LEVELS.slice(3)) {
+  for (const lv of LEVELS.slice(3, 6)) {
     const p = new Map(lines[lv.id].map(([x, y, type, dir]) =>
       [key(x, y), { type, dir, height: 1 }]));
     const r = simulate(lv, p);
@@ -159,6 +159,41 @@ const lv = LEVELS[0];
   check('H5 yard lends no straights', LEVELS[4].stock.straight === 0);
   check('H5 starts with wedge selected', createState(LEVELS[4]).selected === 'deflector');
   check('H6 is the par-4 climax', LEVELS[5].par === 4 && LEVELS[5].lanes.length === 5);
+}
+
+{ // M3 intended lines: backstop pairs (H7), edge throw + reef guard
+  // (H8), six-lane climax (H9), long throw (H10), bell wall (H11),
+  // all seven lanes (H12); three districts of six/three/three.
+  const lines = {
+    7: [[3, 0, 'deflector', 'S'], [3, 2, 'straight', null], [3, 4, 'deflector', 'S'], [3, 6, 'straight', null]],
+    8: [[4, 0, 'deflector', 'S'], [4, 1, 'deflector', 'N'], [4, 4, 'deflector', 'S'], [4, 5, 'deflector', 'N'], [4, 6, 'deflector', 'S']],
+    9: [[4, 0, 'deflector', 'S'], [4, 1, 'deflector', 'N'], [4, 2, 'deflector', 'S'], [4, 4, 'deflector', 'S'], [4, 5, 'deflector', 'N'], [4, 6, 'straight', null]],
+    10: [[4, 0, 'deflector', 'S'], [4, 2, 'deflector', 'N'], [4, 5, 'deflector', 'S'], [4, 6, 'straight', null]],
+    11: [[4, 1, 'deflector', 'S'], [4, 2, 'deflector', 'N'], [4, 3, 'deflector', 'S'], [4, 4, 'deflector', 'N'], [4, 5, 'deflector', 'S']],
+    12: [[5, 0, 'deflector', 'S'], [5, 1, 'deflector', 'N'], [5, 2, 'deflector', 'S'], [5, 4, 'deflector', 'S'], [5, 5, 'deflector', 'N'], [5, 6, 'straight', null]],
+  };
+  for (const lv of LEVELS.slice(6)) {
+    const p = new Map(lines[lv.id].map(([x, y, type, dir]) =>
+      [key(x, y), { type, dir, height: 1 }]));
+    const r = simulate(lv, p);
+    check(`${lv.name}: intended line dry at par`, r.dry && p.size === lv.par);
+  }
+  const districts = [...new Set(LEVELS.map((l) => l.district))];
+  check('three districts', districts.length === 3 &&
+    districts.join('|') === 'The Old Quay|Lighthouse Reach|The Storm Wall');
+  check('district sizes 6/3/3',
+    LEVELS.filter((l) => l.district === 'The Old Quay').length === 6 &&
+    LEVELS.filter((l) => l.district === 'Lighthouse Reach').length === 3 &&
+    LEVELS.filter((l) => l.district === 'The Storm Wall').length === 3);
+  const h7 = simulate(LEVELS[6], new Map(lines[7].map(([x, y, type, dir]) =>
+    [key(x, y), { type, dir, height: 1 }])));
+  check('H7 backstop: straight stops the throw and guards its lane',
+    h7.waves.filter((w) => w.stoppedAt === key(3, 2)).length === 2);
+  check('H8/H11 yards lend no straights',
+    LEVELS[7].stock.straight === 0 && LEVELS[10].stock.straight === 0);
+  check('H12 rolls all seven lanes at par 6',
+    LEVELS[11].lanes.length === 7 && LEVELS[11].par === 6);
+  check('H9 is the par-6 Lighthouse climax', LEVELS[8].par === 6);
 }
 
 console.log(`smoke: ${passed} passed, ${failed} failed`);
