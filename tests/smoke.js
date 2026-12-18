@@ -157,6 +157,7 @@ const lv = LEVELS[0];
   check('H4 reef catches three lanes (partner, not just guard)',
     h4.waves.filter((w) => w.stoppedAt === key(4, 2)).length === 3);
   check('H5 yard lends no straights', LEVELS[4].stock.straight === 0);
+  check('H5 starts with wedge selected', createState(LEVELS[4]).selected === 'deflector');
   check('H6 is the par-4 climax', LEVELS[5].par === 4 && LEVELS[5].lanes.length === 5);
 }
 
