@@ -1,5 +1,28 @@
 # The Breakwater — devlog
 
+## v0.5.0 — The harbour gets its weather (M5 PEAK presentation)
+
+- **Procedural materials everywhere**: canvas-authored speckled
+  granite (cracks, barnacle flecks, tide-line grime), cobbled quay
+  paving with mossy joints, rain-streaked plaster, brick courses,
+  tarred-timber planks with grain and nail heads, slate shingles,
+  foam-flecked drifting sea and alpha foam — no flat-fill hero or
+  world surface left. Bump maps ride the same canvases.
+- **Authored detail**: brass lifting rings on straight caps, brighter
+  emissive brass tide band and wedge throw arrow, house stone
+  plinths, roof ridge beams, timber window frames and south-face
+  lit windows so the east street reads from the play camera.
+- **Framing**: play camera pulled back and re-aimed, lighthouse moved
+  into frame — houses and beam no longer cropped at 1280x720.
+- **Readable feedback**: ghost block turns rust-red on reef/house
+  cells (never looks placeable), toast is now a high-contrast timber
+  board, controls line sits on a dark pill, screens and play chrome
+  ease in instead of hard-cutting.
+- **Surge VFX timing**: crests travel slower (4.5 cells/s) with a
+  wider stagger, curling foam lip and trailing wash — anticipation,
+  travel and impact read crest by crest; motion sequence captured
+  in docs/screenshots/surge-seq-*.png.
+
 ## v0.4.0 — The systems bind (M4 depth)
 
 - **Tide height live**: Lighthouse Reach (H7–H9) and H12 run at high
