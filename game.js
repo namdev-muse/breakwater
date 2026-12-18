@@ -1,11 +1,11 @@
-// The Breakwater v0.3.0 — 3D storm-harbour block-placement puzzle.
+// The Breakwater v0.4.0 — 3D storm-harbour block-placement puzzle.
 // Three.js 0.160.0 pinned CDN import map, no build step. Pure sim in
 // physics.js; this file is scene, UI, input, surge animation, audio.
 import * as THREE from 'three';
 import {
   VERSION, LEVELS, W, H, key, createState, applyAction, stonesUsed,
   stonesLeft, stockLeft,
-} from './physics.js?v=0.3.0'; // cache-bust: Pages/CDN must not serve a stale sim
+} from './physics.js?v=0.4.0'; // cache-bust: Pages/CDN must not serve a stale sim
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -13,7 +13,7 @@ const unlockAll = params.get('unlock') === '1';
 
 // ---------- save ----------
 const SAVE_KEY = 'breakwater-save-v1';
-let save = { unlocked: 1, best: {}, salvage: 0, settings: { shake: false, flash: false, volume: 80, muted: false } };
+let save = { unlocked: 1, best: {}, salvage: 0, banked: {}, settings: { shake: false, flash: false, volume: 80, muted: false } };
 try { Object.assign(save, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch { /* fresh save */ }
 if (unlockAll) save.unlocked = LEVELS.length;
 const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch { /* private mode */ } };
@@ -177,6 +177,44 @@ let laneChevrons = [];
 function buildLaneMarkers(level) {
   laneGroup.clear();
   laneChevrons = [];
+  // telegraphed surge strips on the quay: west lanes + north columns
+  const stripMat = new THREE.MeshStandardMaterial({
+    color: 0x2e7a6e, roughness: 0.35, transparent: true, opacity: 0.15, depthWrite: false });
+  const northStripMat = new THREE.MeshStandardMaterial({
+    color: 0xa63a2e, roughness: 0.35, transparent: true, opacity: 0.3, depthWrite: false });
+  for (const row of level.lanes) {
+    const strip = new THREE.Mesh(new THREE.PlaneGeometry(8, 0.88), stripMat);
+    strip.rotation.x = -Math.PI / 2;
+    const p = cellToWorld(0, row);
+    strip.position.set(-0.5, 0.065, p.z);
+    laneGroup.add(strip);
+  }
+  for (const col of (level.storm ? level.storm.northLanes : [])) {
+    const strip = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 7), northStripMat);
+    strip.rotation.x = -Math.PI / 2;
+    const p = cellToWorld(col, 0);
+    strip.position.set(p.x, 0.07, 0);
+    laneGroup.add(strip);
+    // foam chevrons + buoy on the north edge, pointing south
+    for (let i = 0; i < 3; i++) {
+      const chev = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.85, 4), M.foam);
+      chev.rotation.set(Math.PI / 2, 0, 0);
+      chev.scale.set(1, 1, 0.32);
+      chev.position.set(p.x, 0.12, -4.7 - i * 1.05);
+      laneGroup.add(chev);
+      laneChevrons.push({ mesh: chev, phase: i * 0.9 + col, north: true });
+    }
+    const buoy = new THREE.Group();
+    const hull = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 0.42, 10), M.lighthouseRed);
+    hull.castShadow = true;
+    buoy.add(hull);
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), M.windowLit);
+    lamp.position.y = 0.36;
+    buoy.add(lamp);
+    buoy.position.set(p.x, 0.05, -7.6);
+    laneGroup.add(buoy);
+    laneChevrons.push({ mesh: buoy, phase: col * 1.7, buoy: true, north: true });
+  }
   for (const row of level.lanes) {
     const p = cellToWorld(0, row);
     for (let i = 0; i < 3; i++) {
@@ -319,13 +357,17 @@ function makeBlockMesh(block, ghost = false) {
     g.add(groove);
     const plinth = box(0.96, 0.16, 0.96, ghost ? mat : M.graniteDark, 0, 0.1, 0);
     g.add(body, cap, plinth);
-    if ((block.height || 1) >= 2) g.add(box(0.7, 0.5, 0.7, mat, 0, 1.12, 0));
+    if ((block.height || 1) >= 2) {
+      g.add(box(0.7, 0.5, 0.7, mat, 0, 1.12, 0));
+      g.add(box(0.78, 0.1, 0.78, ghost ? mat : M.brass, 0, 0.95, 0)); // brass tide band
+      g.add(box(0.58, 0.12, 0.58, ghost ? mat : M.graniteTop, 0, 1.42, 0));
+    }
   } else {
     const wedge = new THREE.Mesh(wedgeGeometry(block.dir || 'N'), mat);
     wedge.castShadow = true; wedge.receiveShadow = true;
     g.add(wedge);
     // brass arrow plate on top showing the throw direction
-    const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.44, 4), ghost ? mat : M.brass);
+    const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.23, 0.58, 4), ghost ? mat : M.brass);
     arrow.rotation.x = block.dir === 'S' ? Math.PI / 2 : -Math.PI / 2;
     arrow.scale.z = 0.35;
     arrow.position.set(0.14, 0.92, 0);
@@ -594,6 +636,7 @@ const sfx = {
 // with the beam carrying further; The Storm Wall is darker, rain-
 // heavier, sea gone green-black. Same harbour, worsening weather.
 let currentDistrict = 'The Old Quay';
+let tideOffset = 0; // high tide raises the sea against the quay
 const DISTRICT_HOUSES = {
   'The Old Quay': null, // filled below once materials exist in scope order
 };
@@ -655,10 +698,14 @@ let surgeAnim = null; // {waves, t, done:Set, onDone}
 let trauma = 0;
 const isAnimating = () => !!surgeAnim;
 
-const SEALED = {
-  tide: 'Sealed — the tide table is nailed shut until a later harbour.',
-  salvage: 'Sealed — the salvage ledger opens in a later harbour.',
-  storm: 'Sealed — the storm glass is covered until a later harbour.',
+const SYSTEM_NOTES = {
+  tide: () => level.tide === 'high'
+    ? 'High tide: single straights are overtopped. Wedges shed it; F reinforces a straight (2 salvage).'
+    : 'Low tide: straight granite stops every wave cold.',
+  salvage: () => `Salvage banked: ${state.salvage}. F reinforces a straight (2), V buys an extra ${state.selected} stone (3). Spare stones bank once per harbour.`,
+  storm: () => level.storm
+    ? `Storm schedule: north water rolls down column${level.storm.northLanes.length > 1 ? 's' : ''} ${level.storm.northLanes.map((c) => c + 1).join(', ')}. A south-throw wedge on top turns it east.`
+    : 'Storm glass steady: no north surge this harbour.',
 };
 
 let toastTimer = null;
@@ -697,7 +744,7 @@ function refreshMenu() {
     const best = save.best[lv.id];
     btn.innerHTML = `<span class="lc-num">${lv.id}</span>` +
       `<span class="lc-name">${locked ? 'Harbour closed' : lv.name}` +
-      `<small>${locked ? 'hold the previous first' : `par ${lv.par} stones · budget ${lv.budget}`}</small></span>` +
+      `<small>${locked ? 'hold the previous first' : `par ${lv.par} · budget ${lv.budget}${lv.tide === 'high' ? ' · high tide' : ''}${lv.storm ? ' · north storm' : ''}`}</small></span>` +
       `<span class="lc-rank">${best ? best.rank : ''}</span>`;
     btn.addEventListener('click', () => { ensureAudio(); sfx.tick(); startLevel(lv.id); });
     wrap.appendChild(btn);
@@ -733,13 +780,26 @@ function refreshHud() {
   $('btn-surge').disabled = isAnimating();
   // harbour notice rows
   const flooded = state.lastSurge ? state.lastSurge.flooded.length : null;
+  const north = level.storm ? level.storm.northLanes : [];
   $('card-rows').innerHTML =
     `<div class="row"><span>Stones laid</span><span>${stonesUsed(state)} / ${state.budget} (par ${level.par})</span></div>` +
-    `<div class="row"><span>Surge lanes</span><span>${level.lanes.length} from the west</span></div>` +
+    `<div class="row"><span>Surge lanes</span><span>${level.lanes.length} west${north.length ? ' + ' + north.length + ' north' : ''}</span></div>` +
+    `<div class="row"><span>Tide</span><span class="${level.tide === 'high' ? 'bad' : 'done'}">${level.tide === 'high' ? 'HIGH — straights drown' : 'low'}</span></div>` +
+    `<div class="row"><span>Salvage</span><span>${state.salvage} banked</span></div>` +
     `<div class="row"><span>Houses</span><span class="${flooded === 0 ? 'done' : flooded ? 'bad' : ''}">` +
-    `${flooded === null ? 'untested' : flooded === 0 ? 'all dry ✓' : flooded + ' flooded ✗'}</span></div>` +
-    `<div class="row"><span>Surges sounded</span><span>${state.surges}</span></div>`;
+    `${flooded === null ? 'untested' : flooded === 0 ? 'all dry ✓' : flooded + ' flooded ✗'}</span></div>`;
   $('hint').textContent = level.hint;
+  // live system chips (bound in M4, no longer sealed)
+  const chipTide = $('chip-tide'), chipSalv = $('chip-salvage'), chipStorm = $('chip-storm');
+  chipTide.textContent = level.tide === 'high' ? '≋ Tide HIGH' : '≋ Tide low';
+  chipTide.className = 'chip live' + (level.tide === 'high' ? ' warn' : '');
+  chipSalv.textContent = `⚓ Salvage ${state.salvage}`;
+  chipSalv.className = 'chip live';
+  chipStorm.textContent = north.length ? `⛈ Storm N×${north.length}` : '⛈ Storm calm';
+  chipStorm.className = 'chip live' + (north.length ? ' warn' : '');
+  $('salvage-count').textContent = state.salvage;
+  $('btn-reinforce').classList.toggle('spent', state.salvage < 2);
+  $('btn-extra').classList.toggle('spent', state.salvage < 3);
 }
 
 function startLevel(id) {
@@ -750,6 +810,9 @@ function startLevel(id) {
   mode = 'play';
   paused = false;
   applyDistrict(level.district);
+  tideOffset = level.tide === 'high' ? 0.3 : 0;
+  sea.position.y = -0.62 + tideOffset;
+  state.bankSalvage = !save.banked[level.id];
   buildLaneMarkers(level);
   buildHouses(level);
   buildReefs(level);
@@ -789,6 +852,12 @@ function doAction(action, { quietDenial = false } = {}) {
     const p = cellToWorld(x, y);
     splash(new THREE.Vector3(p.x, 0.25, p.z), 14, 0.6);
   } else if (r.event === 'remove') { sfx.lift(); syncBlocks(); }
+  else if (r.event === 'reinforce') {
+    sfx.place(); syncBlocks(r.at);
+    toast('Reinforced to full height — high water will break on it.', true);
+  } else if (r.event === 'extra-stone') {
+    sfx.bell(); toast(`Extra ${r.kind} stone bought from the salvage ledger.`, true);
+  }
   else if (r.event === 'rotate' || r.event === 'rotate-placed') { sfx.rotate(); syncBlocks(); }
   else if (r.event === 'cycle') sfx.tick();
   else if (r.event === 'cursor') sfx.cursor();
@@ -846,6 +915,7 @@ function finishSurgeAnim() {
     mode = 'complete';
     sfx.bell();
     save.salvage = state.salvage;
+    if (state.bankedNow > 0) save.banked[level.id] = true;
     const prev = save.best[level.id];
     if (!prev || state.score > prev.score) {
       save.best[level.id] = { rank: state.rank, score: state.score, used: stonesUsed(state) };
@@ -856,7 +926,9 @@ function finishSurgeAnim() {
     $('complete-title').textContent = `Harbour ${level.id} held — ${level.name}`;
     $('complete-detail').textContent =
       `${stonesUsed(state)} stones against par ${level.par} · ${state.score} pts · ` +
-      `${stonesLeft(state)} spare stone${stonesLeft(state) === 1 ? '' : 's'} banked as salvage.`;
+      (state.bankedNow > 0
+        ? `${state.bankedNow} spare stone${state.bankedNow === 1 ? '' : 's'} banked as salvage (${state.salvage} in the ledger).`
+        : `salvage ledger holds ${state.salvage} (this harbour already banked).`);
     $('btn-next').textContent = level.id < LEVELS.length ? 'Next harbour' : 'Back to the menu';
     setTimeout(() => { showScreen('screen-complete'); setPlayChrome(false); }, 650);
     toast('Every house dry. The harbour holds.', true);
@@ -881,6 +953,8 @@ addEventListener('keydown', (e) => {
       case 'KeyQ': case 'KeyE': case 'Tab': e.preventDefault(); doAction('cycle'); return;
       case 'KeyR': doAction('rotate'); return;
       case 'KeyX': doAction('remove'); return;
+      case 'KeyF': doAction('reinforce'); return;
+      case 'KeyV': doAction('extra-stone'); return;
       case 'KeyG': doAction('surge'); return;
       case 'Backspace': e.preventDefault(); doAction('restage'); return;
       case 'KeyP': case 'Escape': openPause(); return;
@@ -964,8 +1038,10 @@ $('btn-place').addEventListener('click', () => doAction('place'));
 $('btn-lift').addEventListener('click', () => doAction('remove'));
 $('btn-surge').addEventListener('click', () => doAction('surge'));
 $('btn-restage').addEventListener('click', () => doAction('restage'));
+$('btn-reinforce').addEventListener('click', () => doAction('reinforce'));
+$('btn-extra').addEventListener('click', () => doAction('extra-stone'));
 for (const [id, k] of [['chip-tide', 'tide'], ['chip-salvage', 'salvage'], ['chip-storm', 'storm']]) {
-  $(id).addEventListener('click', () => { ensureAudio(); sfx.deny(); toast(SEALED[k]); });
+  $(id).addEventListener('click', () => { ensureAudio(); sfx.tick(); toast(SYSTEM_NOTES[k](), true); });
 }
 // settings
 $('set-shake').checked = !!save.settings.shake;
@@ -1010,16 +1086,16 @@ function animate() {
   for (const f of foamPatches) {
     const s = 0.85 + Math.sin(t * 1.6 + f.phase) * 0.22;
     f.mesh.scale.set(s, s * 0.55, 1);
-    f.mesh.position.y = -0.5 + Math.sin(t * 1.3 + f.phase) * 0.07;
+    f.mesh.position.y = -0.5 + tideOffset + Math.sin(t * 1.3 + f.phase) * 0.07;
   }
   for (const c of laneChevrons) {
     if (c.buoy) {
-      c.mesh.position.y = -0.42 + Math.sin(t * 1.8 + c.phase) * 0.12;
+      c.mesh.position.y = (c.north ? 0.05 : -0.42 + tideOffset) + Math.sin(t * 1.8 + c.phase) * 0.12;
       c.mesh.rotation.z = Math.sin(t * 1.4 + c.phase) * 0.16;
     } else {
       const pulse = save.settings.flash ? 0.9 : 0.75 + Math.sin(t * 3.2 - c.phase) * 0.3;
       c.mesh.scale.set(pulse, pulse, 0.32);
-      c.mesh.position.y = -0.42 + Math.sin(t * 2 + c.phase) * 0.05;
+      c.mesh.position.y = (c.north ? 0.12 : -0.42 + tideOffset) + Math.sin(t * 2 + c.phase) * 0.05;
     }
   }
   for (const b of boats) {
@@ -1072,12 +1148,15 @@ function animate() {
       if (local < 0) { allDone = false; continue; }
       // path points: start off-grid west, through cells, exit point
       const pts = [];
-      const startRow = w.lane;
-      pts.push(cellToWorld(-1.6, startRow));
+      pts.push(w.from === 'N' ? cellToWorld(w.lane, -1.8) : cellToWorld(-1.6, w.lane));
       for (const [x, y] of w.path) pts.push(cellToWorld(x, y));
-      if (w.outcome === 'dissipated' && w.path.length) {
+      if (w.outcome === 'dissipated' && w.path.length >= 2) {
         const [lx, ly] = w.path[w.path.length - 1];
-        pts.push(cellToWorld(lx + (lx >= W - 1 ? 1.4 : 0), ly + (ly <= 0 ? -1.4 : ly >= H - 1 ? 1.4 : 0)));
+        const [px, py] = w.path[w.path.length - 2];
+        pts.push(cellToWorld(lx + Math.sign(lx - px) * 1.4, ly + Math.sign(ly - py) * 1.4));
+      } else if (w.outcome === 'dissipated' && w.path.length === 1) {
+        const [lx, ly] = w.path[0];
+        pts.push(cellToWorld(lx + (w.from === 'N' ? 0 : 1.4), ly + (w.from === 'N' ? 1.4 : 0)));
       }
       const speed = 6.4; // cells per second
       const dist = local * speed;
@@ -1111,7 +1190,7 @@ function animate() {
         a.z + (b.z - a.z) * frac);
       const dirx = b.x - a.x, dirz = b.z - a.z;
       if (dirx || dirz) w.crest.rotation.y = Math.atan2(dirx, dirz) - Math.PI / 2;
-      const swell = 1 + Math.sin(local * 7) * 0.1;
+      const swell = (level.tide === 'high' ? 1.28 : 1) + Math.sin(local * 7) * 0.1;
       w.crest.scale.set(swell, 1, swell);
       if (Math.random() < 0.5) splash(w.crest.position.clone().setY(0.35), 2, 0.45);
     }
@@ -1178,6 +1257,10 @@ window.__breakwater = {
     selected: state.selected,
     deflDir: state.deflDir,
     surges: state.surges,
+    tide: level.tide || 'low',
+    northLanes: level.storm ? [...level.storm.northLanes] : [],
+    salvage: state.salvage,
+    budget: state.budget,
     flooded: state.lastSurge ? [...state.lastSurge.flooded] : null,
     placements: [...state.placements.entries()].map(([k, b]) => ({ at: k, ...b })),
   }),

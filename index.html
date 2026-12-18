@@ -6,7 +6,7 @@
 <title>The Breakwater — a storm-harbour block puzzle</title>
 <meta name="description" content="The Breakwater: a 3D storm-harbour puzzle. Place granite blocks and deflector wedges on the quay, then sound the surge and keep every harbour house dry.">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
-<link rel="stylesheet" href="style.css?v=0.3.0">
+<link rel="stylesheet" href="style.css?v=0.4.0">
 <script type="importmap">
 {
   "imports": {
@@ -37,9 +37,9 @@
   <p class="card-title">Harbour notice <span>keep every house dry</span></p>
   <div id="card-rows"></div>
   <div class="chip-row">
-    <button id="chip-tide" class="chip" type="button">? Tide</button>
-    <button id="chip-salvage" class="chip" type="button">? Salvage</button>
-    <button id="chip-storm" class="chip" type="button">? Storm</button>
+    <button id="chip-tide" class="chip live" type="button">≋ Tide low</button>
+    <button id="chip-salvage" class="chip live" type="button">⚓ Salvage 0</button>
+    <button id="chip-storm" class="chip live" type="button">⛈ Storm calm</button>
   </div>
   <p id="hint" class="hint"></p>
 </div>
@@ -61,6 +61,14 @@
     <span class="y-glyph glyph-lift" aria-hidden="true">⬆</span>
     <span class="y-label">Lift</span><span class="y-key">X</span>
   </button>
+  <button id="btn-reinforce" class="yard-btn" type="button" aria-label="Reinforce straight at cursor for 2 salvage">
+    <span class="y-glyph glyph-reinforce" aria-hidden="true"></span>
+    <span class="y-label">Reinforce</span><span class="y-stock">⚓ 2</span><span class="y-key">F</span>
+  </button>
+  <button id="btn-extra" class="yard-btn" type="button" aria-label="Buy an extra stone for 3 salvage">
+    <span class="y-glyph glyph-extra" aria-hidden="true">+</span>
+    <span class="y-label">Extra</span><span class="y-stock">⚓ <span id="salvage-count">0</span> / 3</span><span class="y-key">V</span>
+  </button>
   <button id="btn-surge" class="surge-btn" type="button">Sound the surge <span>G</span></button>
   <button id="btn-restage" class="yard-btn" type="button" aria-label="Clear all blocks">
     <span class="y-glyph glyph-restage" aria-hidden="true">⌫</span>
@@ -68,7 +76,7 @@
   </button>
 </div>
 
-<p id="controls-line" class="hidden">Cursor: arrows / WASD / click · Space place · Q/E or Tab choose block · R flip wedge · X lift · G sound the surge · ⌫ clear · P pause · M mute</p>
+<p id="controls-line" class="hidden">Cursor: arrows / WASD / click · Space place · Q/E choose · R flip wedge · X lift · F reinforce (⚓2) · V extra stone (⚓3) · G surge · ⌫ clear · P pause · M mute</p>
 <div id="toast" class="toast" aria-hidden="true"><span id="toast-text"></span></div>
 
 <section id="screen-menu" class="screen open" aria-label="Main menu">
@@ -94,7 +102,10 @@
       <li><strong>Straight blocks</strong> stop a wave cold. <strong>Deflector wedges</strong> turn it aside — R flips whether the wedge throws the wave north or south. Q/E or Tab chooses the block.</li>
       <li>Waves roll in from the <strong>marked sea lanes</strong> on the west edge. <strong>Reefs</strong> stop waves too, and they cannot be lifted. X lifts your own block back into the yard.</li>
       <li><strong>Sound the surge</strong> (G) whenever you like — it is a free rehearsal. If a house floods, rearrange and sound it again. ⌫ clears the quay.</li>
-      <li>Keep <strong>every house dry</strong> within the stone budget. Par earns rank S; spare stones are a harbourmaster's pride.</li>
+      <li>Keep <strong>every house dry</strong> within the stone budget. Par earns rank S; spare stones bank as <strong>salvage</strong> (once per harbour).</li>
+      <li><strong>High tide</strong> (Lighthouse Reach on) overtops single straight blocks — wedges shed high water sideways, and F reinforces a straight to full height for 2 salvage.</li>
+      <li><strong>Salvage</strong> also buys an extra stone of the selected kind (V, 3 salvage). Clearing the quay refunds what you spent this attempt.</li>
+      <li><strong>Storm schedule</strong> (The Storm Wall): a second surge rolls down the marked north columns. A south-throw wedge on top of a marked column turns it east into the houses — top it with a north throw or a straight.</li>
     </ul>
     <button id="btn-how-back" class="primary" type="button">Back to the quay</button>
   </div>
@@ -136,6 +147,6 @@
   </div>
 </section>
 
-<script type="module" src="game.js?v=0.3.0-2"></script>
+<script type="module" src="game.js?v=0.4.0"></script>
 </body>
 </html>

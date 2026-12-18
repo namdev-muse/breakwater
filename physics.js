@@ -1,8 +1,10 @@
-// The Breakwater v0.3.0 — pure deterministic simulation.
+// The Breakwater v0.4.0 — pure deterministic simulation.
 // No DOM, no Three.js, no Math.random. Wave propagation, placement
 // rules, named free denials, win check, exact minimum-stone solver,
-// and the three depth systems (tide height, salvage economy, storm
-// schedule) defined + unit-tested here, sealed in the UI until M4.
+// and the three depth systems bound since M4: tide height (high
+// water overtops single-height straights), the salvage economy
+// (reinforce / extra stone), and the storm schedule (a second surge
+// from the north down telegraphed columns).
 //
 // Grid: 9 wide (x 0..8, west sea edge to east houses) by 7 tall
 // (y 0..6, north to south). Waves spawn on marked sea lanes at the
@@ -13,7 +15,7 @@
 // A wave that enters a house cell floods that house. A wave that
 // leaves the grid, or loops back on itself, dissipates harmlessly.
 
-export const VERSION = '0.3.0';
+export const VERSION = '0.4.0';
 export const W = 9;
 export const H = 7;
 
@@ -99,79 +101,84 @@ export const LEVELS = [
     hint: 'Five lanes and one straight block. Let the reef and the wedges share the work — a column of stone can hold more than its own lane.',
   },
   {
-    // Lighthouse Reach opens with the backstop: a wedge throws its
-    // wave south into a straight block, which stops the throw and
-    // guards its own lane — two lanes, two stones, no chain needed.
+    // Lighthouse Reach opens at HIGH TIDE (M4 binds the tide): a
+    // single-height straight is overtopped, so the old backstop
+    // pairs drown — wedges shed high water sideways, or spend 2
+    // salvage to reinforce a straight to height 2. Stock lends
+    // exactly the four wedges the par line needs, plus one tempting
+    // straight. Solver par is the no-salvage par.
     id: 7, name: "Beam's Reach", district: 'Lighthouse Reach',
     lanes: [0, 2, 4, 6],
     houses: housesRow(),
     reefs: [[6, 1], [6, 5], [5, 3]],
-    stock: { straight: 2, deflector: 3 },
-    par: 4, budget: 6,
-    hint: 'Past the lighthouse the yard lends two straights. A straight block can backstop a wedge\'s throw and guard its own lane at once.',
+    stock: { straight: 1, deflector: 4 },
+    par: 4, budget: 6, tide: 'high',
+    hint: 'HIGH TIDE past the lighthouse: high water overtops a single straight block. Wedges shed it sideways — or reinforce a straight with salvage (F, 2).',
   },
   {
-    // Six lanes, no straights: the reef guards lane 2, alternating
-    // pairs hold 0/1 and 4/5, and the last wedge throws lane 6
-    // clean off the south edge of the quay.
+    // Six lanes at high tide: the reef guards lane 2, alternating
+    // wedge pairs hold the rest. One straight in the yard is a trap
+    // unless reinforced — the five wedges are the par line.
     id: 8, name: 'The Gull Stairs', district: 'Lighthouse Reach',
     lanes: [0, 1, 2, 4, 5, 6],
     houses: housesRow(),
     reefs: [[5, 2], [2, 3], [7, 3]],
-    stock: { straight: 0, deflector: 6 },
-    par: 5, budget: 7,
-    hint: 'Six lanes and not one straight block. The reef holds lane 3\'s neighbour — mind which lane it actually guards, and remember a wedge can throw a wave off the quay edge.',
+    stock: { straight: 1, deflector: 5 },
+    par: 5, budget: 7, tide: 'high',
+    hint: 'Six lanes, high tide, five wedges. The reef guards one lane — mind which. A lone straight only holds if you reinforce it (F).',
   },
   {
-    // Lighthouse Reach climax: six open lanes, par 6. The reef row
-    // catches lane 2 thrown south; pairs hold the rest and the one
-    // straight anchors the south end.
+    // Lighthouse Reach climax at high tide: six open lanes, par 6,
+    // exactly six wedges in the yard. Alternating throws hold every
+    // lane; the straight is salvage-bait.
     id: 9, name: "The Lighthouse Teeth", district: 'Lighthouse Reach',
     lanes: [0, 1, 2, 4, 5, 6],
     houses: housesRow(),
     reefs: [[4, 3], [6, 3], [1, 3]],
     stock: { straight: 1, deflector: 6 },
-    par: 6, budget: 8,
-    hint: 'Every lane but the reef row is open, and par is six stones. Pairs of wedges, the reef as a catch, one straight to anchor the south.',
+    par: 6, budget: 8, tide: 'high',
+    hint: 'Every lane but the reef row is open, the tide is high, and par is six wedges. Alternate the throws so each wave lands on a catcher.',
   },
   {
-    // Storm Wall rest beat: the reef guards the middle lane and a
-    // long throw across the gap pairs lanes 0 and 2.
+    // Storm Wall opens with the STORM SCHEDULE (M4): after the west
+    // surge a second surge rolls down the telegraphed north column
+    // x=4. A south-throw wedge on top of that column turns it east
+    // into the houses; a straight or north-throw wedge sheds it.
     id: 10, name: 'Foot of the Wall', district: 'The Storm Wall',
     lanes: [0, 2, 3, 5, 6],
     houses: housesRow(),
     reefs: [[4, 3], [6, 1], [2, 4]],
     stock: { straight: 1, deflector: 4 },
-    par: 4, budget: 6,
-    hint: 'The Storm Wall district: darker water, same granite. A wedge throw travels the whole column — lanes two apart can still catch each other.',
+    par: 4, budget: 6, storm: { northLanes: [4] },
+    hint: 'The storm glass drops: a second surge rolls down the marked north column. Never top that column with a south-throw wedge — it would turn the north water east.',
   },
   {
-    // Five middle lanes, no straights, no reef help: a full
-    // alternating bell-wall of wedges, the last throwing south
-    // off the quay.
+    // Five middle lanes, no straights, three telegraphed north
+    // columns: the bell-wall must start with a north throw so the
+    // north surge sheds west instead of turning east.
     id: 11, name: 'The Bell Wall', district: 'The Storm Wall',
     lanes: [1, 2, 3, 4, 5],
     houses: housesRow(),
     reefs: [[6, 0], [6, 6], [2, 0]],
     stock: { straight: 0, deflector: 6 },
-    par: 5, budget: 7,
-    hint: 'Five lanes abreast and no straights, no reef on any lane. Build the wall out of wedges alone — every throw must land on a catcher.',
+    par: 5, budget: 7, storm: { northLanes: [3, 4, 5] },
+    hint: 'Five lanes, no straights, and north water down three marked columns. Start the wall with a north throw — south on top turns the storm east.',
   },
   {
-    // Finale of the twelve: all seven lanes roll in. The reef row
-    // guards the middle; six stones hold the rest at par.
+    // Finale of the twelve: all seven lanes, HIGH TIDE and the
+    // north storm together. Six wedges alternating north-first
+    // hold par; the straight drowns unless reinforced.
     id: 12, name: 'The Storm Wall', district: 'The Storm Wall',
     lanes: [0, 1, 2, 3, 4, 5, 6],
     houses: housesRow(),
     reefs: [[5, 3], [2, 3], [7, 3]],
     stock: { straight: 1, deflector: 6 },
-    par: 6, budget: 8,
-    hint: 'All seven lanes. The reef row holds the middle — everything else is yours: pairs, a reef catch, and one straight for the south end.',
+    par: 6, budget: 8, tide: 'high', storm: { northLanes: [3, 4, 5] },
+    hint: 'All seven lanes, high tide, north water down three columns. Six wedges, north throw on top — the reef row holds the middle.',
   },
 ];
 
-// Depth systems (M4 binds these; defined + tested from M1, sealed
-// behind "?" chips in the UI):
+// Depth systems (bound in M4; defined + tested from M1):
 // (a) Tide height: at high tide a wave overtops a single-height
 //     straight block; a reinforced (height 2) block or a deflector
 //     wedge (which sheds water sideways) still holds.
@@ -180,9 +187,9 @@ export const LEVELS = [
 // (c) Storm schedule: after the west surge, a second surge rolls in
 //     from the north edge down telegraphed columns.
 export const SYSTEMS = {
-  tide: { sealed: true, label: 'Tide height' },
-  salvage: { sealed: true, label: 'Salvage' },
-  storm: { sealed: true, label: 'Storm schedule' },
+  tide: { sealed: false, label: 'Tide height' },
+  salvage: { sealed: false, label: 'Salvage' },
+  storm: { sealed: false, label: 'Storm schedule' },
 };
 export const REINFORCE_COST = 2;
 export const EXTRA_STONE_COST = 3;
@@ -250,7 +257,7 @@ export function simulate(level, placements, opts = {}) {
     if (w.flooded) flooded.add(w.flooded);
   }
   const northLanes = opts.northLanes || (level.storm && level.storm.northLanes) || [];
-  if (opts.storm || level.storm) {
+  if (opts.storm !== false && (opts.storm || level.storm)) {
     for (const col of northLanes) {
       const w = simulateWave(level, placements, [col, -1], 'S', opts);
       waves.push({ from: 'N', lane: col, ...w });
@@ -274,6 +281,9 @@ export function createState(level) {
     surges: 0,
     lastSurge: null, // {flooded:[keys], dry:bool}
     salvage: 0,
+    salvageSpent: 0, // this attempt; refunded on restage / lift
+    bankSalvage: true, // game clears it once a harbour has banked
+    bankedNow: 0,
     score: 0,
     rank: null,
   };
@@ -305,9 +315,13 @@ const deny = (reason) => ({ ok: false, denial: reason });
 export function applyAction(level, state, action) {
   const type = typeof action === 'string' ? action : action.type;
   if (type === 'restage') {
-    const salvage = state.salvage;
+    // Clearing the quay refunds this attempt's salvage spends —
+    // failure stays cheap; only a win settles the ledger.
+    const salvage = state.salvage + (state.salvageSpent || 0);
+    const bankSalvage = state.bankSalvage;
     Object.assign(state, createState(level));
     state.salvage = salvage;
+    state.bankSalvage = bankSalvage;
     return { ok: true, event: 'restage' };
   }
   if (state.status === 'won') return deny('the harbour is already safe');
@@ -369,9 +383,20 @@ export function applyAction(level, state, action) {
     if (reefSet(level).has(k)) return deny('the reef is fixed — it cannot be lifted');
     if (!state.placements.has(k)) return deny('nothing to lift there');
     state.cursor = { x, y };
+    const lifted = state.placements.get(k);
     state.placements.delete(k);
+    if ((lifted.height || 1) >= 2) { // reinforcement salvage back
+      state.salvage += REINFORCE_COST;
+      state.salvageSpent = Math.max(0, (state.salvageSpent || 0) - REINFORCE_COST);
+    }
     state.lastSurge = null;
     return { ok: true, event: 'remove', at: k };
+  }
+  if (type === 'reinforce') {
+    return spendSalvage(level, state, 'reinforce', key(state.cursor.x, state.cursor.y));
+  }
+  if (type === 'extra-stone') {
+    return spendSalvage(level, state, 'extra-stone');
   }
   if (type === 'surge') {
     const result = simulate(level, state.placements);
@@ -381,7 +406,8 @@ export function applyAction(level, state, action) {
       state.status = 'won';
       state.rank = rankFor(level, stonesUsed(state));
       state.score = scoreFor(level, stonesUsed(state));
-      state.salvage += stonesLeft(state); // salvage economy seed
+      state.bankedNow = state.bankSalvage ? stonesLeft(state) : 0;
+      state.salvage += state.bankedNow; // spare stones bank, once per harbour
       return { ok: true, event: 'won', result };
     }
     return { ok: true, event: 'flooded', result };
@@ -389,24 +415,32 @@ export function applyAction(level, state, action) {
   return deny('unknown order');
 }
 
-// Salvage economy (sealed until M4): spend banked salvage to
-// reinforce a placed block against high tide, or buy an extra stone.
+// Salvage economy (bound in M4): spend banked salvage to reinforce
+// a placed straight against high tide (2), or buy an extra stone of
+// the selected kind (3: +1 budget, +1 stock). Spends are attempt-
+// local: restaging or lifting a reinforced block refunds them, and
+// only a win settles the ledger — cheap failure, real tradeoffs.
 export function spendSalvage(level, state, what, atKey) {
+  if (state.status === 'won') return deny('the harbour is already safe');
   if (what === 'reinforce') {
     const block = state.placements.get(atKey);
-    if (!block) return deny('no block there to reinforce');
-    if ((block.height || 1) >= 2) return deny('already reinforced');
-    if (state.salvage < REINFORCE_COST) return deny('not enough salvage');
+    if (!block) return deny('no block there to reinforce — lay a straight first');
+    if (block.type === 'deflector') return deny('wedges shed the tide sideways — no need to reinforce');
+    if ((block.height || 1) >= 2) return deny('already reinforced to full height');
+    if (state.salvage < REINFORCE_COST) return deny('not enough salvage — reinforce costs ' + REINFORCE_COST);
     state.salvage -= REINFORCE_COST;
+    state.salvageSpent = (state.salvageSpent || 0) + REINFORCE_COST;
     block.height = 2;
-    return { ok: true, event: 'reinforce' };
+    state.lastSurge = null;
+    return { ok: true, event: 'reinforce', at: atKey };
   }
   if (what === 'extra-stone') {
-    if (state.salvage < EXTRA_STONE_COST) return deny('not enough salvage');
+    if (state.salvage < EXTRA_STONE_COST) return deny('not enough salvage — an extra stone costs ' + EXTRA_STONE_COST);
     state.salvage -= EXTRA_STONE_COST;
+    state.salvageSpent = (state.salvageSpent || 0) + EXTRA_STONE_COST;
     state.budget += 1;
-    state.stock.straight += 1;
-    return { ok: true, event: 'extra-stone' };
+    state.stock[state.selected] += 1;
+    return { ok: true, event: 'extra-stone', kind: state.selected };
   }
   return deny('unknown salvage order');
 }
@@ -477,11 +511,18 @@ export function solve(level, opts = {}) {
     // good incumbent is found early and the bound can prune.
     cells.sort((a, b) => Math.abs(a[0] - 3.5) - Math.abs(b[0] - 3.5));
     // Try straights first (they end waves), then both wedge throws.
-    const kinds = [
-      { type: 'straight', dir: null },
-      { type: 'deflector', dir: 'N' },
-      { type: 'deflector', dir: 'S' },
-    ];
+    // At high tide a height-1 straight is overtopped and changes no
+    // wave's course, so it can never belong to a minimum line —
+    // skip it (reinforced lines are the salvage alternative, and
+    // par certifies the no-salvage line).
+    const highTide = (opts.tide || level.tide) === 'high';
+    const kinds = highTide
+      ? [{ type: 'deflector', dir: 'N' }, { type: 'deflector', dir: 'S' }]
+      : [
+        { type: 'straight', dir: null },
+        { type: 'deflector', dir: 'N' },
+        { type: 'deflector', dir: 'S' },
+      ];
     for (const [x, y] of cells) {
       for (const kind of kinds) {
         if (stock[kind.type] <= 0) continue;

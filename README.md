@@ -22,9 +22,19 @@ sound the surge and keep every harbour house dry.
 - **G** sounds the surge: a free, repeatable rehearsal. Flood a house,
   rearrange, sound it again. **Backspace** clears the quay.
 - Keep every house dry within the stone budget. Par earns rank **S**;
-  spare stones bank as salvage. **P** pauses, **M** mutes.
+  spare stones bank as **salvage** (once per harbour). **P** pauses,
+  **M** mutes.
+- **High tide** (Lighthouse Reach on) overtops single straight
+  blocks — wedges shed high water sideways, or **F** reinforces a
+  straight to full height for 2 salvage. **V** buys an extra stone
+  of the selected kind for 3 salvage; clearing the quay refunds the
+  attempt's spends.
+- **Storm schedule** (The Storm Wall): a second surge rolls down
+  the marked north columns after the west surge. A south-throw wedge
+  on top of a marked column turns it east into the houses — top it
+  with a north throw or a straight.
 
-## Harbours (v0.3.0)
+## Harbours (v0.4.0)
 
 1. **First Gale** — straight granite and a helpful reef (par 3).
 2. **The Deflector's Lesson** — one straight in the yard; wedges must
@@ -40,24 +50,25 @@ sound the surge and keep every harbour house dry.
 
 *Lighthouse Reach* — colder water, the beam carrying further:
 
-7. **Beam's Reach** — the backstop: a straight stops a wedge's throw
-   and guards its own lane (par 4).
-8. **The Gull Stairs** — six lanes, no straights; a wedge throws the
-   last wave clean off the quay edge (par 5).
-9. **The Lighthouse Teeth** — six open lanes, reef-row catch, one
-   straight to anchor the south (par 6).
+7. **Beam's Reach** — HIGH TIDE arrives: single straights drown,
+   wedge pairs shed the water (par 4).
+8. **The Gull Stairs** — six lanes at high tide, five wedges and one
+   tempting straight (par 5).
+9. **The Lighthouse Teeth** — six open lanes, high tide, exactly six
+   wedges in the yard (par 6).
 
 *The Storm Wall* — darker sea, heavier rain:
 
-10. **Foot of the Wall** — a long throw pairs lanes two apart (par 4).
-11. **The Bell Wall** — five lanes abreast, wedges alone (par 5).
-12. **The Storm Wall** — all seven lanes roll in (par 6).
+10. **Foot of the Wall** — the storm schedule: north water down one
+    marked column (par 4).
+11. **The Bell Wall** — five lanes abreast, three north columns, the
+    wall must start north-first (par 5).
+12. **The Storm Wall** — all seven lanes, high tide and north storm
+    together (par 6).
 
 Pars are certified by an exact minimum-stone solver in the test suite,
-never by formula. Sealed for later harbours: tide height (high water
-overtops single blocks), the salvage economy, and the storm schedule
-(a second surge from the north) — all defined and unit-tested in the
-sim already.
+never by formula — and they are no-salvage pars: the salvage ledger
+(reinforce / extra stone) is an alternative line, never a requirement.
 
 ## Tech
 
@@ -79,7 +90,7 @@ sim already.
 
 ```sh
 npm run serve          # http://localhost:8977
-node tests/smoke.js    # sim rules, denials, solver pars, sealed systems
+node tests/smoke.js    # sim rules, denials, solver pars, bound systems
 node tests/bot.js      # random / no-input / one-strategy bots must fail
 node tests/render-check.js  # headless Chromium playthrough + size sweep
 node tests/tail-check.js    # version strings, files, README
