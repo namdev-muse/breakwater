@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import {
   VERSION, LEVELS, W, H, key, createState, applyAction, stonesUsed,
   stonesLeft, stockLeft,
-} from './physics.js';
+} from './physics.js?v=0.2.0'; // cache-bust: Pages/CDN must not serve a stale sim
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
