@@ -1,4 +1,4 @@
-// The Breakwater v0.1.0 — headless render check: menu over the live
+// The Breakwater v0.2.0 — headless render check: menu over the live
 // storm-harbour scene, denial names itself, a straight-block line wins
 // Harbour 1 through public keyboard inputs, an empty-quay surge floods
 // Harbour 2, sealed chips answer by name, pause/settings/how screens,
@@ -23,8 +23,8 @@ try {
   check('menu renders', await page.locator('#screen-menu.open').count() === 1);
   check('title is The Breakwater',
     (await page.locator('#screen-menu h1').innerText()).includes('Breakwater'));
-  check('hook reports v0.1.0', await page.evaluate(() => window.__breakwater.version) === '0.1.0');
-  check('three harbour cards', await page.locator('.level-card').count() === 3);
+  check('hook reports v0.2.0', await page.evaluate(() => window.__breakwater.version) === '0.2.0');
+  check('six harbour cards', await page.locator('.level-card').count() === 6);
   check('canvas present', await page.locator('#canvas-wrap canvas').count() === 1);
   await page.waitForTimeout(700);
   await game.shot(path.join(SHOTS, 'menu-1280x720.png'));
@@ -88,6 +88,26 @@ try {
   check('harbour 3 mixed line laid', (await state()).used === 3);
   await page.waitForTimeout(500);
   await game.shot(path.join(SHOTS, 'harbour3-1280x720.png'));
+
+  // Harbour 6 (M2 climax): alternating wedge chain + reef column,
+  // won at par 4 through public keyboard inputs.
+  await game.goto('?level=6&unlock=1');
+  check('deep link starts harbour 6', (await state()).level === 6);
+  await keys('ArrowRight', 'ArrowUp', 'ArrowUp', 'ArrowUp'); // cursor (4,0)
+  await keys('KeyQ', 'KeyR', 'Space'); // south-throw wedge (4,0)
+  await keys('ArrowDown', 'KeyR', 'Space'); // north-throw wedge (4,1)
+  await keys('ArrowDown', 'ArrowDown', 'ArrowDown', 'Space'); // north wedge (4,4)
+  await keys('ArrowDown', 'ArrowDown', 'KeyQ', 'Space'); // straight (4,6)
+  check('harbour 6 chain laid at par', (await state()).used === 4);
+  await page.waitForTimeout(500);
+  await game.shot(path.join(SHOTS, 'harbour6-1280x720.png'));
+  await keys('KeyG');
+  await page.waitForTimeout(480);
+  await game.shot(path.join(SHOTS, 'surge6-1280x720.png'));
+  await waitIdle();
+  await page.waitForSelector('#screen-complete.open', { timeout: 5000 });
+  check('harbour 6 won at par, rank S',
+    (await state()).status === 'won' && (await page.locator('#complete-rank').innerText()) === 'S');
 
   // Size sweep: ultrawide + portrait, menu and gameplay.
   await page.setViewportSize({ width: 2560, height: 1080 });

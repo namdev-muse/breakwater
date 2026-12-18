@@ -1,4 +1,4 @@
-// The Breakwater v0.1.0 — bot gates: random-action (0/500 seeded per
+// The Breakwater v0.2.0 — bot gates: random-action (0/500 seeded per
 // harbour), no-input, all-straight-only and single-column wall spam
 // must fail; the solver line must win at par. Anti-slop proof that
 // one-strategy play never clears.
@@ -49,6 +49,14 @@ for (const lv of LEVELS) {
     for (let y = 0; y < 7; y++) applyAction(lv, st, { type: 'placeAt', x: 4, y });
     const r = applyAction(lv, st, 'surge');
     check(`${lv.name}: single-column wall spam fails (budget)`,
+      r.event === 'flooded' && st.status !== 'won', `used ${stonesUsed(st)}`);
+  }
+  { // wedge-column spam: fill column x=4 with north-throw wedges
+    const st = createState(lv);
+    st.selected = 'deflector';
+    for (let y = 0; y < 7; y++) applyAction(lv, st, { type: 'placeAt', x: 4, y });
+    const r = applyAction(lv, st, 'surge');
+    check(`${lv.name}: wedge-column spam fails`,
       r.event === 'flooded' && st.status !== 'won', `used ${stonesUsed(st)}`);
   }
   { // solver line wins at par

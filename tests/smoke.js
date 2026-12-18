@@ -1,4 +1,4 @@
-// The Breakwater v0.1.0 — smoke tests for the pure sim: wave rules,
+// The Breakwater v0.2.0 — smoke tests for the pure sim: wave rules,
 // named free denials, stock/budget, solver-certified pars, rank, and
 // the three sealed depth systems. Run: node tests/smoke.js
 import {
@@ -12,8 +12,8 @@ const check = (name, cond, extra) => {
   else { failed++; console.error('  FAIL ' + name + (extra !== undefined ? ' — ' + extra : '')); }
 };
 
-check('version 0.1.0', VERSION === '0.1.0');
-check('three harbours', LEVELS.length === 3);
+check('version 0.2.0', VERSION === '0.2.0');
+check('six harbours', LEVELS.length === 6);
 for (const lv of LEVELS) {
   check(`${lv.name}: budget is par+2`, lv.budget === lv.par + 2);
   const line = solve(lv);
@@ -137,6 +137,27 @@ const lv = LEVELS[0];
   check('north surge runs only when bound',
     guarded.waves.some((w) => w.from === 'N') &&
     simulate(lv, new Map()).waves.every((w) => w.from === 'W'));
+}
+
+{ // M2 intended lines: reef partner (H4), alternating wedge chain
+  // with no straights (H5), chain + reef column at par 4 (H6)
+  const lines = {
+    4: [[4, 1, 'deflector', 'S'], [4, 4, 'deflector', 'N'], [3, 6, 'straight', null]],
+    5: [[3, 0, 'deflector', 'S'], [3, 2, 'deflector', 'N'], [3, 5, 'deflector', 'S']],
+    6: [[4, 0, 'deflector', 'S'], [4, 1, 'deflector', 'N'], [4, 4, 'deflector', 'N'], [4, 6, 'straight', null]],
+  };
+  for (const lv of LEVELS.slice(3)) {
+    const p = new Map(lines[lv.id].map(([x, y, type, dir]) =>
+      [key(x, y), { type, dir, height: 1 }]));
+    const r = simulate(lv, p);
+    check(`${lv.name}: intended line dry at par`, r.dry && p.size === lv.par);
+  }
+  const h4 = simulate(LEVELS[3], new Map(lines[4].map(([x, y, type, dir]) =>
+    [key(x, y), { type, dir, height: 1 }])));
+  check('H4 reef catches three lanes (partner, not just guard)',
+    h4.waves.filter((w) => w.stoppedAt === key(4, 2)).length === 3);
+  check('H5 yard lends no straights', LEVELS[4].stock.straight === 0);
+  check('H6 is the par-4 climax', LEVELS[5].par === 4 && LEVELS[5].lanes.length === 5);
 }
 
 console.log(`smoke: ${passed} passed, ${failed} failed`);
